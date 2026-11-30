@@ -148,14 +148,21 @@ def ask_gemma(prompt: str, model: str = "gemma4") -> tuple[str, str]:
         "model": model,
         "prompt": prompt,
         "stream": False,
-        "options": {"temperature": 0.1, "num_predict": 2048},
+        # gemma4 is a thinking model. A long prompt (oracle text + every
+        # mention of the card, ~3,500 tokens for Summoner's Pact) nearly fills
+        # the default 4,096-token context; the model spends what is left
+        # thinking and `response` comes back empty (done_reason=length), on
+        # the same cards every run (mtg-sim #147). Give it room instead of
+        # turning thinking off: with think=false it answered in 2 s but
+        # failed 11 of 11 cards on a file where it passes some with thinking.
+        "options": {"temperature": 0.1, "num_predict": 4096, "num_ctx": 12288},
     }).encode()
     req = urllib.request.Request(
         "http://localhost:11434/api/generate",
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with urllib.request.urlopen(req, timeout=300) as resp:
         data = json.loads(resp.read())
     return data.get("response", "").strip(), data.get("done_reason", "stop")
 
