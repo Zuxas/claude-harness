@@ -66,9 +66,13 @@ Grep of `agents/scripts/` for `importlib` / `spec_from_file_location` /
 
 **Finding:** `auto_pipeline` is gated, but `gemma_apl_factory` imports
 model-written code directly into a secret-holding process with no gate at all —
-a strictly worse exposure than the path #2 fixed. The optimizer/grinder exec any
-APL file in-process by design (they mutate and re-sim human APLs); they become a
-generated-code path only when pointed at `apl/auto_apls/*`.
+a strictly worse exposure than the path #2 fixed. **Correction (2026-11-30, #73):** the optimizer and grinder are generated-code
+paths on every run, not only on `apl/auto_apls/*`: what they load is the
+model's patch applied to the APL. Since #73 a patch is rejected if it adds an
+import or an eval/exec/open the original did not have
+(`apl_sandbox.reject_new_violations`), and `gemma_apl_chunked.validate_apl`
+is gated and runs out of process like the factory. The patched APL is still
+loaded in-process for the paired runs; moving that out of process is open.
 
 ## Containment options
 

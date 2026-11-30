@@ -16,6 +16,7 @@ from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
+from apl_sandbox import reject_new_violations  # noqa: E402
 SIM_ROOT = sim_root()
 HARNESS_ROOT = harness_root()
 RULES_FILE = HARNESS_ROOT / "knowledge" / "rules" / "mtg-rules-engine.md"
@@ -513,6 +514,17 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
             tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
             continue
         
+        # The rewrite is model output: it must not add an import or an
+        # eval/exec/open that the APL did not already have (#73).
+        # ponytail: still loaded in-process below; see apl_optimizer.
+        try:
+            reject_new_violations(current_source, patched)
+        except (ValueError, SyntaxError) as e:
+            log(f"  REJECTED: {str(e)[:160]}")
+            prior_log += f"  Iter{iteration}: REJECTED (unsafe patch)\n"
+            tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
+            continue
+
         # Write temp file, load, test
         temp_dir = HARNESS_ROOT / "agents" / "temp"
         temp_dir.mkdir(exist_ok=True)
