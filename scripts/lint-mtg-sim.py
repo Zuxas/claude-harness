@@ -53,7 +53,10 @@ from typing import Any
 # Paths
 # ---------------------------------------------------------------------------
 
-PROJECT_ROOT = Path(r"E:\vscode ai project")
+# The folder that holds harness/ and mtg-sim/ side by side; same override as
+# scripts/_roots.ps1.
+PROJECT_ROOT = Path(os.environ.get("ZUXAS_PROJECT_ROOT")
+                    or Path(__file__).resolve().parent.parent.parent)
 MTG_SIM_ROOT = PROJECT_ROOT / "mtg-sim"
 APL_INIT     = MTG_SIM_ROOT / "apl" / "__init__.py"
 STUB_DECKS   = MTG_SIM_ROOT / "data" / "stub_decks.py"

@@ -32,7 +32,8 @@ if [ -z "$REPO_ROOT" ]; then
     exit 0
 fi
 
-LINT_SCRIPT="E:/vscode ai project/harness/scripts/lint-mtg-sim.py"
+# harness/ sits beside the repo unless HARNESS_ROOT says otherwise.
+LINT_SCRIPT="${HARNESS_ROOT:-$REPO_ROOT/../harness}/scripts/lint-mtg-sim.py"
 if [ ! -f "$LINT_SCRIPT" ]; then
     # Lint script not available -- don't block commit, just warn quietly.
     # This keeps the hook from breaking on machines where harness/ isn't checked out.
