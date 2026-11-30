@@ -34,12 +34,17 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [x] mtg-meta-analyzer #75: scrapes store the canonical label (#73, part 1)
 - [x] mtg-meta-analyzer #76: standings default to most-played, `idx_decks_arch` (#70, #68, part 1)
 - [x] mtg-meta-analyzer #78: Event Optimizer real matchups and cut record (#74, closed)
+- [x] mtg-sim #149: Oracle gate baseline (#147, part)
+- [x] mtg-sim #150: sim_bridge APL path, split-card handlers (#129 closed, #131 part)
+- [x] mtg-sim #151: banned-card check on deck files (#138, part)
+- [x] claude-harness #80: this file
 
 ---
 
 ## Phase 0: owner decisions (blocks other work)
 
-- [!] **O1.** Merge or reject mtg-sim PR #142 (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
+- [!] **O1.** (gate re-running against the new baseline since #149 merged) Merge or reject mtg-sim PR #142 (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
+- [!] **O2b.** Review mtg-meta-analyzer PR #79 (CLAUDE.md trim; rewords rule 1).
 - [!] **O2.** Review mtg-meta-analyzer PR #77 (predictions validator and schedule). Adds a scheduled write to `predictions`.
 - [!] **O3.** Say whether hot-zone PRs may be merged once green, or always wait for review. #75 and #76 were merged without waiting.
 - [!] **O4.** GitHub setting on mtg-sim: require approval for fork PR workflow runs.
@@ -56,11 +61,11 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 ### mtg-sim
 
-- [ ] **S1.** Oracle AI gate baseline (#147, #146): record known discrepancies per file, fail only on new ones, add `timeout-minutes`, retry empty model replies. Unblocks O1 and every later APL PR.
+- [~] **S1.** Oracle AI gate baseline (#147, #146). Done in mtg-sim #149: baseline of the 65 known discrepancies, fail only on new ones, `timeout-minutes: 120`. Open: retry empty model replies; limit the check to cards the diff touches.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
-- [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part).
-- [ ] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129).
-- [ ] **S5.** Split-card handlers never match; remove handlers for cards that do not exist (#131).
+- [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
+- [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
+- [~] **S5.** Split-card handlers found; two made-up handlers removed (#131). mtg-sim #150. Open: lint that every handler key is a real card; check about 13 names against Arena-only names.
 - [ ] **S6.** Conditional keywords tagged as always on for about 25 creatures (#140). Engine change: check blast radius on baselines first.
 - [ ] **S7.** Fatal Push Revolt condition (#118).
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
@@ -89,7 +94,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [ ] **C2.** Find why Izzet Prowess is overrated (creatures die 1.24 burned + 0.67 blocking per game) (#134).
 - [ ] **C3.** Drift lint: an APL must reference its deck's core cards; flag borrowed APLs (#139).
 - [ ] **C4.** Fix the worst of the 39 drifted APLs, most-played archetypes first (#139).
-- [ ] **C5.** Banned-card check on deck files: 27 of 68 Standard files hold cards banned 2026-08-10 (#138). Add to CI.
+- [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
 - [ ] **C6.** Apply the 2026-11-30 Banned and Restricted announcement: list affected decks and guides, comment on mtg-sim #138 and TeamResolve #24.
 - [ ] **C7.** APLs for the 5 played archetypes with none; replace Modern DB-only stubs for top decks (#138).
 - [ ] **C8.** Refresh Standard field weights from May (#138).
@@ -102,7 +107,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [ ] **A1.** Unify the two engines so both call the same APL hooks (#62). Largest item; write a spec first.
 - [ ] **A2.** Declarative, non-executable APL schema and interpreter (#124, harness #39).
 - [ ] **A3.** claude-harness session start: stop reading about 95k tokens of history and files no longer produced (#77).
-- [ ] **A4.** mtg-meta-analyzer `CLAUDE.md` is 142 KB: move the changelog to `docs/CHANGELOG.md`, keep current state only (#66).
+- [!] **A4.** mtg-meta-analyzer `CLAUDE.md` 144 KB -> 45 KB, history moved to `docs/CHANGELOG.md` (#66). PR #79 is open for the owner because it rewords non-negotiable rule 1.
 - [ ] **A5.** ISO date columns and `ANALYZE` in maintenance (#68 part 2). Schema: hot zone.
 
 ---
@@ -155,3 +160,5 @@ Core-War-Reimagined is Colt's and is not in scope.
 Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
+- 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, mtg-sim: `gen/ban_list.py` listed two cards that were unbanned in 2024 (fixed in #151).
