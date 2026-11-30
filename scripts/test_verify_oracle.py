@@ -104,3 +104,27 @@ def test_batch_exit_precedence():
     assert v.batch_exit_code([v.PASS, v.FAIL]) == 1           # discrepancy only
     # A real FAIL seen before the model went down must still exit 1.
     assert v.batch_exit_code([v.FAIL, v.UNAVAILABLE]) == 1
+
+
+def test_request_leaves_room_for_thinking_and_the_answer(monkeypatch):
+    """mtg-sim #147: a 4,096-token context left no room after a long prompt,
+    so the same cards came back empty on every run."""
+    import io
+    import json
+    sent = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        sent.update(json.loads(req.data))
+        return Resp(json.dumps({"response": "RESULT: PASS", "done_reason": "stop"}).encode())
+
+    monkeypatch.setattr(v.urllib.request, "urlopen", fake_urlopen)
+    assert v.ask_gemma("prompt") == ("RESULT: PASS", "stop")
+    assert sent["options"]["num_ctx"] >= 12288 and sent["options"]["num_predict"] >= 4096
+    assert sent.get("think") is not False          # thinking off fails every card
