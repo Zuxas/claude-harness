@@ -38,12 +38,16 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [x] mtg-sim #150: sim_bridge APL path, split-card handlers (#129 closed, #131 part)
 - [x] mtg-sim #151: banned-card check on deck files (#138, part)
 - [x] claude-harness #80: this file
+- [x] mtg-meta-analyzer #80: ML status (#72, part)
+- [x] mtg-sim #152: tests/test_api.py repaired (#133, part)
 
 ---
 
 ## Phase 0: owner decisions (blocks other work)
 
 - [!] **O1.** (gate re-running against the new baseline since #149 merged) Merge or reject mtg-sim PR #142 (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
+- [!] **O2c.** Merge TeamResolve PR #25 after a look in a browser (one tooltip on hover; nav icons).
+- [!] **O1b.** Re-run the Oracle gate on mtg-sim #142 once the gemma4 update is done (uses the PC's GPU for about an hour). The 2026-11-30 re-run was spoiled by the update.
 - [!] **O2b.** Review mtg-meta-analyzer PR #79 (CLAUDE.md trim; rewords rule 1).
 - [!] **O2.** Review mtg-meta-analyzer PR #77 (predictions validator and schedule). Adds a scheduled write to `predictions`.
 - [!] **O3.** Say whether hot-zone PRs may be merged once green, or always wait for review. #75 and #76 were merged without waiting.
@@ -117,12 +121,12 @@ Core-War-Reimagined is Colt's and is not in scope.
 ### Performance
 
 - [ ] **P1.** mtg-meta-analyzer startup: move the MTGA log parse off the UI thread, lazy scipy import, async card images (#71).
-- [ ] **P2.** ML features off: add `pyarrow` and `gensim`, retrain the 7-month-old models, fail loudly when missing (#72).
+- [~] **P2.** ML features report unavailable instead of raising; `requirements-ml.txt` added (mtg-meta-analyzer #80). Owner: `python -m pip install --user -r requirements-ml.txt` on the PC. Open: retrain the models after M1.
 - [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
 
 ### Hygiene
 
-- [ ] **Y1.** mtg-sim: rotted `tests/test_api.py`, key-dependent test, 14-card sideboard, tag-pinned actions (#133).
+- [~] **Y1.** `tests/test_api.py` repaired (mtg-sim #152). Open: `test_anchor_amulet` judges the known-good Amulet list bad (re-check after #142), 14-card sideboard in `jeskai_control_modern.txt`, tag-pinned actions (#133).
 - [ ] **Y2.** mtg-sim: `api/sim_api.py::_run_bo3_set` undefined names; delete if dead (#130, remaining).
 - [ ] **Y3.** claude-harness: two hardcoded machine paths, stale `master`, about 39 dead branches (#74). Branch deletion needs the owner.
 - [ ] **Y4.** mtg-sim #74 plan-and-status issue: update or close.
@@ -131,12 +135,12 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 - [ ] **T1.** Current playbooks for the 9 most-played decks with no guide (#24). Content: needs the team.
 - [ ] **T2.** Regenerate `data/modern-meta.json`; it is frozen at 2026-10-16 (#4).
-- [ ] **T3.** Wrong relative JS paths in Modern playbooks (#2); repair the audit tools (#3).
+- [~] **T3.** Wrong relative JS paths (#2) look fixed by the archive move; owner to confirm and close. Open: repair the audit tools (#3).
 - [ ] **T4.** Decklists that do not add up to 60/15 (#12); misspelled card names (#14).
-- [ ] **T5.** Duplicate tooltip on 28 playbooks (#13); dead `matchup-data-loader.js` (#16).
+- [!] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve PR #25, open for the owner because merging deploys the live site and it has not been looked at in a browser.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
 - [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
-- [ ] **T8.** SEO, 404, robots, sitemap (#17, #18); accessibility (#15, #19); pinned Font Awesome (#20).
+- [ ] **T8.** SEO, 404, robots, sitemap (#17, #18); accessibility (#15, #19). (Font Awesome is in PR #25.)
 - [ ] **T9.** README, CONTRIBUTING and a CI link check (#10).
 
 ### Profile
@@ -161,4 +165,6 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, mtg-sim: the Oracle gate gives different verdicts run to run on unchanged code (Amulet of Vigor, Cultivator Colossus passed, then failed). The baseline removes known noise, not variance; the durable fix is checking only cards the diff touches (#147).
+- 2026-11-30, rule: say so before triggering anything that runs on the owner's PC (the Oracle gate uses the GPU for about an hour). PRs that touch `apl/*_match.py` trigger it.
 - 2026-11-30, mtg-sim: `gen/ban_list.py` listed two cards that were unbanned in 2024 (fixed in #151).
