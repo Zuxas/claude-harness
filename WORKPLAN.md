@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 09:05 PT)
+## Status right now (updated 2026-11-30 09:30 PT)
 
 **Open PRs**
 
@@ -14,9 +14,9 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 **Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
 
-**In progress:** P1, app startup time (no GPU).
+**In progress:** C1/C2 calibration (CPU on the PC for a scratch copy, no GPU).
 
-**Next up:** C1/C2 calibration, M1 remainder (trends, conversion).
+**Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion), C6 (today's Banned and Restricted announcement).
 
 This block and the checkboxes below are updated after every merge.
 
@@ -61,6 +61,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #81: label gap measured, crosswalk proposed (#70 part 2)
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
+- [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
 - [x] claude-harness #86: verify_oracle gives the thinking model room (mtg-sim #147)
 - [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
 
@@ -145,7 +146,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### Performance
 
-- [ ] **P1.** mtg-meta-analyzer startup: move the MTGA log parse off the UI thread, lazy scipy import, async card images (#71).
+- [~] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85). Open: Puzzles tab downloads card images synchronously at construction; draw cached images only and fetch the rest in a worker.
 - [~] **P2.** ML features report unavailable instead of raising; `requirements-ml.txt` added (mtg-meta-analyzer #80). Owner: `python -m pip install --user -r requirements-ml.txt` on the PC. Open: retrain the models after M1.
 - [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
 
