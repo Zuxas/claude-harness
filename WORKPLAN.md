@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 09:30 PT)
+## Status right now (updated 2026-11-30 09:45 PT)
 
 **Open PRs**
 
@@ -16,7 +16,9 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 **In progress:** C1/C2 calibration (CPU on the PC for a scratch copy, no GPU).
 
-**Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion), C6 (today's Banned and Restricted announcement).
+**Banned and Restricted, 2026-11-30:** Modern loses Basking Broodscale and Malevolent Rumble; Pioneer loses Wildgrowth Walker, Badgermole Cub, Academic Dispute, Monstrous Rage and gets Amalia back; Standard unchanged. Applied in mtg-sim #155. Nine deck files became illegal, including `amulet_titan_modern` (Malevolent Rumble). **Owner: Amulet Titan and the other three Modern lists need post-ban versions before any Modern number is trusted.**
+
+**Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion).
 
 This block and the checkboxes below are updated after every merge.
 
@@ -62,6 +64,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #155: 2026-11-30 Banned and Restricted announcement applied (#138, part)
 - [x] claude-harness #86: verify_oracle gives the thinking model room (mtg-sim #147)
 - [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
 
@@ -125,7 +128,8 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **C3.** Drift lint: an APL must reference its deck's core cards; flag borrowed APLs (#139).
 - [ ] **C4.** Fix the worst of the 39 drifted APLs, most-played archetypes first (#139).
 - [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
-- [ ] **C6.** Apply the 2026-11-30 Banned and Restricted announcement: list affected decks and guides, comment on mtg-sim #138 and TeamResolve #24.
+- [x] **C6.** 2026-11-30 Banned and Restricted announcement applied (mtg-sim #155): override list updated, nine newly illegal deck files recorded, comments on mtg-sim #138 and TeamResolve #24.
+- [!] **C6b.** Owner/team: post-ban lists for `amulet_titan_modern`, `eldrazi_ramp_modern`, `yawgmoth_modern` (Malevolent Rumble), `gruul_broodscale_modern` (deck is gone), and the five Pioneer files; then the Amulet APLs need the Rumble lines replaced. Modern field weights are stale: Broodscale was the most-played deck.
 - [ ] **C7.** APLs for the 5 played archetypes with none; replace Modern DB-only stubs for top decks (#138).
 - [ ] **C8.** Refresh Standard field weights from May (#138).
 - [ ] **C9.** 159 Standard reprints with no auto-handler (#112).
@@ -191,6 +195,7 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, all repos: the B&R announcement banned the most-played Modern deck (Broodscale). The crosswalk's "Broodscale Combo" row, the Modern field shares and four Modern deck files describe a format that ended today.
 - 2026-11-30, harness: the box's `verify_oracle.py` and `ollama_client.py` differ from `main`'s (the diverged line, #76); a gate fix has to be made in both places until that is resolved.
 - 2026-11-30, mtg-sim: the Oracle gate gives different verdicts run to run on unchanged code (Amulet of Vigor, Cultivator Colossus passed, then failed). The baseline removes known noise, not variance; the durable fix is checking only cards the diff touches (#147).
 - 2026-11-30, rule: say so before triggering anything that runs on the owner's PC (the Oracle gate uses the GPU for about an hour). PRs that touch `apl/*_match.py` trigger it.
