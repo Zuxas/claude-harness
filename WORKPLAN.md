@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 11:50 PT)
+## Status right now (updated 2026-11-30 12:15 PT)
 
 **Open PRs**
 
@@ -66,6 +66,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-meta-analyzer #86: puzzle card images off the UI thread (#71)
 - [x] mtg-sim #162: calibration ratchet against Pro Tour results in CI (#134, part)
 - [x] TeamResolve #28: description, Open Graph, canonical tags (#17)
 - [x] TeamResolve #26, #27: 404 page, sitemap, card-name fixes (#18, #14)
@@ -160,7 +161,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### Performance
 
-- [~] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85). Open: Puzzles tab downloads card images synchronously at construction; draw cached images only and fetch the rest in a worker.
+- [x] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85); puzzle boards draw cached card images and download the rest in the background (#86). Left over, not startup: the replay viewer still downloads images on the UI thread when a replay is opened.
 - [~] **P2.** ML features report unavailable instead of raising; `requirements-ml.txt` added (mtg-meta-analyzer #80). Owner: `python -m pip install --user -r requirements-ml.txt` on the PC. Open: retrain the models after M1.
 - [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
 
