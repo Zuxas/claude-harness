@@ -18,6 +18,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 LINT = SCRIPTS / "lint-mtg-sim.py"
 TEMPLATE = SCRIPTS / "templates" / "mtg-sim-pre-commit.sh"
+os.environ["HARNESS_ROOT"] = str(SCRIPTS.parent)   # inherited by every hook run below
 
 CLEAN_INIT = (
     'APL_REGISTRY = {\n'
@@ -53,10 +54,9 @@ def _make_repo(root: Path):
 
 
 def _install_hook(root: Path):
-    # Copy the template, point LINT_SCRIPT at the real linter, make executable.
+    # The template as shipped; HARNESS_ROOT (set below) tells it where the
+    # linter is, which is the override a real install uses (#74).
     text = TEMPLATE.read_text(encoding="utf-8")
-    text = text.replace('LINT_SCRIPT="E:/vscode ai project/harness/scripts/lint-mtg-sim.py"',
-                        f'LINT_SCRIPT="{LINT}"')
     hook = root / ".git" / "hooks" / "pre-commit"
     hook.write_text(text, encoding="utf-8")
     hook.chmod(0o755)
