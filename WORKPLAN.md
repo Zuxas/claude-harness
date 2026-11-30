@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 12:15 PT)
+## Status right now (updated 2026-11-30 11:40 PT; the stamps from 10:45 to 12:15 earlier today ran an hour fast)
 
 **Open PRs**
 
@@ -11,6 +11,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 |---|---|---|
 | mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** Gate red three times with three different verdict sets, none in lines the PR changes. |
 | mtg-sim #154 | Oracle gate made relative (base vs PR, same model, same run) and scoped to the cards a diff touches. Replaces #153. | **Owner to merge**: it changes what the gate enforces. After it merges, updating #142's branch re-runs the gate (about 20 min of GPU). |
+| Zuxas #2 | Profile README: stale numbers corrected, bob and council listed | **Owner to merge** (your public profile) |
 
 **Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
 
@@ -66,6 +67,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-meta-analyzer #87: crosswalk in lookups by name, per-deck win rates, conversion; replay viewer images off the UI thread (#70, #71)
+- [x] claude-harness #97: no hardcoded machine paths (#74, part)
 - [x] mtg-meta-analyzer #86: puzzle card images off the UI thread (#71)
 - [x] mtg-sim #162: calibration ratchet against Pro Tour results in CI (#134, part)
 - [x] TeamResolve #28: description, Open Graph, canonical tags (#17)
@@ -118,7 +121,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### mtg-meta-analyzer
 
-- [~] **M1.** Label crosswalk (#70 part 2). Measured and proposed in #81 (Modern: 47.7% of deck appearances had a name that exists in the results); owner approved all 15 pairs; applied at the join in #84 (merged). Re-measured on a scratch copy: deck appearances with a name that exists in the results 47.7% -> 89.8%, match seats 74.8% -> 84.5%, and all 12 most-played Modern decks now have real matchup rows. Open: extend to trends, conversion, placement matchups; Standard pairs.
+- [~] **M1.** Label crosswalk (#70 part 2). Measured and proposed in #81 (Modern: 47.7% of deck appearances had a name that exists in the results); owner approved all 15 pairs; applied at the join in #84 (merged). Re-measured on a scratch copy: deck appearances with a name that exists in the results 47.7% -> 89.8%, match seats 74.8% -> 84.5%, and all 12 most-played Modern decks now have real matchup rows. Open: extend to trends, conversion, placement matchups; Standard pairs. **Part 3 (mtg-meta-analyzer #87):** trends, archetype stats, head-to-head, per-deck win rates and conversion use it too. On the real data the trend chart for Broodscale was drawn from 6 of its 1,124 appearances; now 1,120. Open: Standard pairs (need a measured list and your approval).
 - [ ] **M2.** Per-event label instability and the guess share in EV vs Field (#70, remaining).
 - [ ] **M3.** Spicerack source fails 70 of 70 attempts (#73, remaining). Scraper: hot zone.
 - [ ] **M4.** `source_archetype` column to keep the raw label (#73). Schema: hot zone.
@@ -161,7 +164,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### Performance
 
-- [x] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85); puzzle boards draw cached card images and download the rest in the background (#86). Left over, not startup: the replay viewer still downloads images on the UI thread when a replay is opened.
+- [x] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85); puzzle boards draw cached card images and download the rest in the background (#86). The replay viewer and board panel do the same (#87).
 - [~] **P2.** ML features report unavailable instead of raising; `requirements-ml.txt` added (mtg-meta-analyzer #80). Owner: `python -m pip install --user -r requirements-ml.txt` on the PC. Open: retrain the models after M1.
 - [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
 
@@ -169,7 +172,7 @@ This block and the checkboxes below are updated after every merge.
 
 - [~] **Y1.** `tests/test_api.py` repaired (mtg-sim #152). Open: `test_anchor_amulet` judges the known-good Amulet list bad (re-check after #142), 14-card sideboard in `jeskai_control_modern.txt`, tag-pinned actions (#133).
 - [x] **Y2.** `api/sim_api.py` Bo3 matrix worker repaired and tested (mtg-sim #158): it had been split into two functions and crashed on its first pair.
-- [ ] **Y3.** claude-harness: two hardcoded machine paths, stale `master`, about 39 dead branches (#74). Branch deletion needs the owner.
+- [~] **Y3.** The two hardcoded machine paths are gone (claude-harness #97). Open, owner: delete the stale `master` and about 39 merged branches (#74).
 - [ ] **Y4.** mtg-sim #74 plan-and-status issue: update or close.
 
 ### TeamResolve site
@@ -186,7 +189,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### Profile
 
-- [ ] **Z1.** Profile README stats and project list (Zuxas #1).
+- [~] **Z1.** Profile README corrected in Zuxas #2 (tests 1,600+, 45 playbooks, "live" removed, bob and council added). **Owner to merge.**
 
 ---
 
