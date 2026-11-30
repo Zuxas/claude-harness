@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 10:15 PT)
+## Status right now (updated 2026-11-30 10:45 PT)
 
 **Open PRs**
 
@@ -17,6 +17,8 @@ Core-War-Reimagined is Colt's and is not in scope.
 **In progress:** C1/C2 calibration (CPU on the PC for a scratch copy, no GPU).
 
 **Banned and Restricted, 2026-11-30:** Modern loses Basking Broodscale and Malevolent Rumble; Pioneer loses Wildgrowth Walker, Badgermole Cub, Academic Dispute, Monstrous Rage and gets Amalia back; Standard unchanged. Applied in mtg-sim #155. Nine deck files became illegal, including `amulet_titan_modern` (Malevolent Rumble). **Owner: Amulet Titan and the other three Modern lists need post-ban versions before any Modern number is trusted.**
+
+**Every saved match-mode number is stale as of mtg-sim #160 (2026-11-30).** Artifacts and enchantments were attacking and blocking as 2/2s in the default engine; that is fixed. Izzet Prowess drops 5-6 points per matchup, Boros vs Affinity 74.8 -> 60.5. **Owner: re-run the gauntlets before using any number for deck choice.**
 
 **Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion).
 
@@ -64,6 +66,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #160: only creatures attack and block in match_runner combat (#134, part)
+- [x] mtg-sim #158: Bo3 matrix worker repaired; handler-key check in CI (#130, #131)
 - [x] mtg-sim #157: borrowed-APL archetypes flagged in gauntlet output (#139, part)
 - [x] mtg-sim #156: APL/deck drift check in CI (#139, part)
 - [x] mtg-sim #155: 2026-11-30 Banned and Restricted announcement applied (#138, part)
@@ -100,12 +104,12 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
-- [~] **S5.** Split-card handlers found; two made-up handlers removed (#131). mtg-sim #150. Open: lint that every handler key is a real card; check about 13 names against Arena-only names.
+- [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150). Check that every handler key is a real card name is in CI (mtg-sim #158): 17 unknown keys in a baseline that can only shrink. Open: check those 17 against Arena-only names and delete the ones that are not cards.
 - [ ] **S6.** Conditional keywords tagged as always on for about 25 creatures (#140). Engine change: check blast radius on baselines first.
 - [ ] **S7.** Fatal Push Revolt condition (#118).
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
 - [ ] **S9.** Core engine 15-turn cap and Goryo's slowness against a passive opponent (#136, remaining part).
-- [ ] **S10.** Passive-opponent test in CI for every match APL: no deck may lose to an opponent that does nothing.
+- [~] **S10.** Passive-opponent win check (mtg-sim #161, CI running): 89 decks, 40 games each; seven decks drop games and are in a baseline that can only improve. Open: the kill-turn comparison against goldfish.
 
 ### mtg-meta-analyzer
 
@@ -126,7 +130,7 @@ This block and the checkboxes below are updated after every merge.
 ## Phase 2: calibration and coverage (mtg-sim)
 
 - [ ] **C1.** Calibration gate: compare sim matchups to PT and live results, fail CI outside a band (#134).
-- [ ] **C2.** Find why Izzet Prowess is overrated (creatures die 1.24 burned + 0.67 blocking per game) (#134).
+- [~] **C2.** One cause found and fixed (mtg-sim #160): noncreature permanents attacked and blocked as 2/2s, about a third of all attack declarations. Prowess loses 5-6 points per cell. Open: it is still above its real results; re-measure the #134 tables and keep looking.
 - [x] **C3.** Drift check in CI (mtg-sim #156): 35 registry keys whose match APL never names half or more of the deck's core cards are recorded in a baseline that can only shrink; a new one fails CI. `python tests/test_apl_deck_drift.py --report` prints them.
 - [~] **C4.** Labelled (mtg-sim #157): eleven archetypes run by another archetype's APL now print `[!MISMODEL BORROWED APL]` in gauntlet output. Open: actually rewrite or re-point them, most-played first (Modern Dimir Midrange, then `dimirexcruciator`, whose own APL never names Doomsday Excruciator). Each rewrite touches `apl/*_match.py`, so it runs the GPU gate.
 - [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
@@ -159,7 +163,7 @@ This block and the checkboxes below are updated after every merge.
 ### Hygiene
 
 - [~] **Y1.** `tests/test_api.py` repaired (mtg-sim #152). Open: `test_anchor_amulet` judges the known-good Amulet list bad (re-check after #142), 14-card sideboard in `jeskai_control_modern.txt`, tag-pinned actions (#133).
-- [ ] **Y2.** mtg-sim: `api/sim_api.py::_run_bo3_set` undefined names; delete if dead (#130, remaining).
+- [x] **Y2.** `api/sim_api.py` Bo3 matrix worker repaired and tested (mtg-sim #158): it had been split into two functions and crashed on its first pair.
 - [ ] **Y3.** claude-harness: two hardcoded machine paths, stale `master`, about 39 dead branches (#74). Branch deletion needs the owner.
 - [ ] **Y4.** mtg-sim #74 plan-and-status issue: update or close.
 
@@ -197,6 +201,8 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, mtg-sim: the default engine (`match_runner`) never calls an APL's `declare_attackers` or `declare_blockers`; it attacks with everything. Only `match_engine` calls them. Part of A1 (#62).
+- 2026-11-30, mtg-sim: the passive opponent used for the #136 table was not passive (the default `main_phase2` casts everything castable), so that table's win counts are off.
 - 2026-11-30, all repos: the B&R announcement banned the most-played Modern deck (Broodscale). The crosswalk's "Broodscale Combo" row, the Modern field shares and four Modern deck files describe a format that ended today.
 - 2026-11-30, harness: the box's `verify_oracle.py` and `ollama_client.py` differ from `main`'s (the diverged line, #76); a gate fix has to be made in both places until that is resolved.
 - 2026-11-30, mtg-sim: the Oracle gate gives different verdicts run to run on unchanged code (Amulet of Vigor, Cultivator Colossus passed, then failed). The baseline removes known noise, not variance; the durable fix is checking only cards the diff touches (#147).
