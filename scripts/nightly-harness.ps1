@@ -32,3 +32,4 @@ if ($EnableAutoPipeline)     { $args_list += "--enable-auto-pipeline" }
 if ($AutoPipelineUseClaude)  { $args_list += "--auto-pipeline-use-claude" }
 
 python $Script @args_list
+exit $LASTEXITCODE

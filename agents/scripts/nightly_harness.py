@@ -261,6 +261,9 @@ def process_inbox(dry_run=False):
              str(HARNESS_ROOT / "scripts" / "process-inbox.ps1")],
             capture_output=True, text=True, timeout=600,
         )
+        if proc.returncode != 0:
+            log(f"  Inbox processing failed (exit {proc.returncode}): {(proc.stderr or '')[:200]}", "ERROR")
+            return {"status": "failed", "files": len(files), "error": (proc.stderr or "")[:200]}
         log(f"  Inbox processing complete.")
         return {"status": "completed", "files": len(files)}
     except Exception as e:
@@ -348,6 +351,25 @@ def write_nightly_summary(meta_result, tune_results, mtga_result, inbox_result):
 # ---------------------------------------------------------------------------
 # Main Pipeline
 # ---------------------------------------------------------------------------
+
+BAD_STATUSES = ("failed", "error", "timeout")
+# A night is only "completed" if these worked. The rest (MTGA logs, inbox,
+# playbooks) are best-effort: reported, but they do not fail the night.
+CORE_STEPS = ("meta", "retune", "calibration", "gauntlet")
+
+
+def nightly_failures(steps):
+    """steps: {name: result dict, or list of result dicts}. Returns
+    (core_failures, other_failures) as lists of "name: status" strings (#75)."""
+    core, other = [], []
+    for name, result in steps.items():
+        for r in (result if isinstance(result, list) else [result]):
+            status = r.get("status") or ("error" if r.get("error") else "ok")
+            if status in BAD_STATUSES:
+                label = f"{name}: {status}" + (f" ({r['deck']})" if r.get("deck") else "")
+                (core if name in CORE_STEPS else other).append(label)
+    return core, other
+
 
 def run_nightly(format_name="modern", dry_run=False, skip_mtga=False,
                 enable_auto_pipeline=False, auto_pipeline_use_claude=False):
@@ -446,7 +468,7 @@ def run_nightly(format_name="modern", dry_run=False, skip_mtga=False,
                 )
                 if proc.returncode == 0:
                     log(f"  Gauntlet completed for {format_name}")
-                    gauntlet_result = {"status": "completed", "matchups": 28}
+                    gauntlet_result = {"status": "completed"}
                 else:
                     log(f"  Gauntlet failed: {proc.stderr[:200]}", "ERROR")
                     gauntlet_result = {"status": "failed", "matchups": 0}
@@ -501,29 +523,48 @@ def run_nightly(format_name="modern", dry_run=False, skip_mtga=False,
     
     elapsed = time.time() - start
 
-    # Mark job completed + write dashboard
+    steps = {"meta": meta_result, "retune": tune_results, "mtga": mtga_result,
+             "calibration": calibration_result, "gauntlet": gauntlet_result,
+             "playbooks": playbook_result, "inbox": inbox_result}
+    core_failed, other_failed = nightly_failures(steps)
+
+    # Mark job completed or failed + write dashboard
     if not dry_run:
         summary = {
             "shifts": len(meta_result.get("shifted", [])),
             "retuned": sum(1 for r in tune_results if r.get("status") == "completed"),
             "mtga_matches": mtga_result.get("matches", 0),
             "inbox_files": inbox_result.get("files", 0),
+            "calibration": calibration_result.get("status"),
+            "gauntlet": gauntlet_result.get("status"),
+            "playbooks": playbook_result.get("status"),
+            "failed_steps": core_failed + other_failed,
             "elapsed": round(elapsed, 1),
         }
-        guard.mark_completed("nightly", format_name, summary=summary)
+        if core_failed:
+            guard.mark_failed("nightly", format_name, error="; ".join(core_failed))
+        else:
+            guard.mark_completed("nightly", format_name, summary=summary)
         write_dashboard(guard)
 
     log(f"")
     log(f"{'='*60}")
-    log(f"  NIGHTLY COMPLETE — {elapsed:.1f}s | Cost: $0.00")
+    if core_failed:
+        log(f"  *** NIGHTLY INCOMPLETE *** {'; '.join(core_failed)}", "ERROR")
+    else:
+        log(f"  NIGHTLY COMPLETE — {elapsed:.1f}s | Cost: $0.00")
+    if other_failed:
+        log(f"  Best-effort steps that failed: {'; '.join(other_failed)}", "WARN")
     log(f"  Meta shifts: {len(meta_result.get('shifted', []))}")
     log(f"  Decks retuned: {sum(1 for r in tune_results if r.get('status')=='completed')}")
     log(f"  MTGA matches: {mtga_result.get('matches', 0)}")
+    log(f"  Calibration: {calibration_result.get('status')} | Gauntlet: {gauntlet_result.get('status')} | Playbooks: {playbook_result.get('status')}")
     log(f"  Inbox files: {inbox_result.get('files', 0)}")
     log(f"  Log: harness/logs/nightly-{TODAY}.log")
     log(f"  Report: harness/knowledge/mtg/nightly-{TODAY}.md")
     log(f"  Dashboard: harness/dashboard.md")
     log(f"{'='*60}")
+    return core_failed
 
 
 # ---------------------------------------------------------------------------
@@ -542,6 +583,7 @@ if __name__ == "__main__":
                              "(default: Gemma; both flags required to bill Anthropic)")
     args = parser.parse_args()
     
-    run_nightly(args.format, args.dry_run, args.skip_mtga,
-                enable_auto_pipeline=args.enable_auto_pipeline,
-                auto_pipeline_use_claude=args.auto_pipeline_use_claude)
+    failed = run_nightly(args.format, args.dry_run, args.skip_mtga,
+                         enable_auto_pipeline=args.enable_auto_pipeline,
+                         auto_pipeline_use_claude=args.auto_pipeline_use_claude)
+    sys.exit(2 if failed else 0)
