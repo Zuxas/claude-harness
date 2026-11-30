@@ -3,18 +3,17 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 07:55 PT)
+## Status right now (updated 2026-11-30 08:10 PT)
 
 **Open PRs**
 
 | PR | What | Waiting on |
 |---|---|---|
 | mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** The Oracle gate failed three times with three different verdict sets, none in lines the PR changes. I will not merge past a red gate. |
-| mtg-meta-analyzer #84 | Modern label crosswalk applied at the join | CI, then I merge |
 
-**In progress:** re-measure crosswalk coverage on a scratch copy after #84 merges.
+**In progress:** S1b, making the Oracle gate usable.
 
-**Next up:** S1b (make the Oracle gate usable: check only cards the diff touches, fix the empty replies), then C1/C2 calibration, P1 startup.
+**Next up:** C1/C2 calibration, P1 startup, M1 remainder (trends, conversion).
 
 This block and the checkboxes below are updated after every merge.
 
@@ -58,6 +57,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #77: predictions scored on ended weeks, scheduled (#69, part)
 - [x] mtg-meta-analyzer #81: label gap measured, crosswalk proposed (#70 part 2)
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
+- [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
 
 ---
@@ -98,7 +98,7 @@ This block and the checkboxes below are updated after every merge.
 
 ### mtg-meta-analyzer
 
-- [~] **M1.** Label crosswalk (#70 part 2). Measured and proposed in #81 (Modern: 47.7% of deck appearances had a name that exists in the results); owner approved all 15 pairs; applied at the join in #84 (open, CI). Open: re-measure after merge; extend to trends, conversion, placement matchups; Standard pairs.
+- [~] **M1.** Label crosswalk (#70 part 2). Measured and proposed in #81 (Modern: 47.7% of deck appearances had a name that exists in the results); owner approved all 15 pairs; applied at the join in #84 (merged). Re-measured on a scratch copy: deck appearances with a name that exists in the results 47.7% -> 89.8%, match seats 74.8% -> 84.5%, and all 12 most-played Modern decks now have real matchup rows. Open: extend to trends, conversion, placement matchups; Standard pairs.
 - [ ] **M2.** Per-event label instability and the guess share in EV vs Field (#70, remaining).
 - [ ] **M3.** Spicerack source fails 70 of 70 attempts (#73, remaining). Scraper: hot zone.
 - [ ] **M4.** `source_archetype` column to keep the raw label (#73). Schema: hot zone.
