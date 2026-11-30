@@ -3,15 +3,21 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 08:10 PT)
+## Status right now (updated 2026-11-30 08:50 PT)
 
 **Open PRs**
 
 | PR | What | Waiting on |
 |---|---|---|
-| mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** The Oracle gate failed three times with three different verdict sets, none in lines the PR changes. I will not merge past a red gate. |
+| mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** Gate red three times with three different verdict sets, none in lines the PR changes. |
+| mtg-sim #153 | Oracle gate counts only cards the diff touches | **Owner to merge**: it narrows what the gate enforces. |
+| claude-harness #86 | verify_oracle: give the thinking model room (root cause of the empty replies) | CI, then I merge |
 
-**In progress:** S1b, making the Oracle gate usable.
+**Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
+
+**Owner decision needed:** S1c below (make the gate relative instead of absolute).
+
+**In progress:** nothing running on the PC.
 
 **Next up:** C1/C2 calibration, P1 startup, M1 remainder (trends, conversion).
 
@@ -85,7 +91,8 @@ This block and the checkboxes below are updated after every merge.
 ### mtg-sim
 
 - [~] **S1.** Oracle AI gate baseline (#147, #146). Done in mtg-sim #149: baseline of the 65 known discrepancies, fail only on new ones, `timeout-minutes: 120`. Open: retry empty model replies; limit the check to cards the diff touches.
-- [ ] **S1b.** Make the Oracle gate usable (#147): 35 of ~99 checks return an empty reply even with Ollama up, and verdicts differ run to run. Check only cards whose lines the diff touches; retry empty replies; consider majority-of-3 per card.
+- [~] **S1b.** Oracle gate (#147). Empty replies: root cause found (gemma4 is a thinking model; a ~3,500-token prompt in a 4,096-token context leaves no room to answer). Fixed by giving it room: claude-harness #86 and the PC's local copy. Diff scoping: mtg-sim #153 (open for owner). Replaying the three failed runs through #153: 0, 3 and 1 in-scope "new" cards instead of 0, 7 and 5.
+- [!] **S1c.** Owner decision: make the gate relative. Verify base and PR versions of the touched cards in the same run and fail only on PASS -> FAIL. The absolute verdict is not stable: the same file gave 5/6, 3/8 and 5/6 pass/fail across three runs with different cards failing, and turning thinking off fails every card.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
@@ -185,6 +192,7 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, harness: the box's `verify_oracle.py` and `ollama_client.py` differ from `main`'s (the diverged line, #76); a gate fix has to be made in both places until that is resolved.
 - 2026-11-30, mtg-sim: the Oracle gate gives different verdicts run to run on unchanged code (Amulet of Vigor, Cultivator Colossus passed, then failed). The baseline removes known noise, not variance; the durable fix is checking only cards the diff touches (#147).
 - 2026-11-30, rule: say so before triggering anything that runs on the owner's PC (the Oracle gate uses the GPU for about an hour). PRs that touch `apl/*_match.py` trigger it.
 - 2026-11-30, mtg-sim: `gen/ban_list.py` listed two cards that were unbanned in 2024 (fixed in #151).
