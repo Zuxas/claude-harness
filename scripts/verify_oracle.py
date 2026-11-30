@@ -148,7 +148,13 @@ def ask_gemma(prompt: str, model: str = "gemma4") -> tuple[str, str]:
         "model": model,
         "prompt": prompt,
         "stream": False,
-        "options": {"temperature": 0.1, "num_predict": 2048},
+        # gemma4 is a thinking model. With thinking on, a long prompt (oracle
+        # text + every mention of the card) fills the default 4096-token
+        # context and the model spends what is left thinking: `response` comes
+        # back empty with done_reason=length. Measured on Summoner's Pact:
+        # 0 chars in 15 s with thinking, a full verdict in 2 s without (#147).
+        "think": False,
+        "options": {"temperature": 0.1, "num_predict": 2048, "num_ctx": 8192},
     }).encode()
     req = urllib.request.Request(
         "http://localhost:11434/api/generate",
