@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 11:20 PT)
+## Status right now (updated 2026-11-30 11:50 PT)
 
 **Open PRs**
 
@@ -66,6 +66,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #162: calibration ratchet against Pro Tour results in CI (#134, part)
+- [x] TeamResolve #28: description, Open Graph, canonical tags (#17)
 - [x] TeamResolve #26, #27: 404 page, sitemap, card-name fixes (#18, #14)
 - [x] mtg-sim #161: passive-opponent win check in CI (#136, part)
 - [x] mtg-sim #160: only creatures attack and block in match_runner combat (#134, part)
@@ -131,8 +133,8 @@ This block and the checkboxes below are updated after every merge.
 
 ## Phase 2: calibration and coverage (mtg-sim)
 
-- [ ] **C1.** Calibration gate: compare sim matchups to PT and live results, fail CI outside a band (#134).
-- [~] **C2.** One cause found and fixed (mtg-sim #160): noncreature permanents attacked and blocked as 2/2s, about a third of all attack declarations. Prowess loses 5-6 points per cell. Open: it is still above its real results; re-measure the #134 tables and keep looking.
+- [~] **C1.** Calibration check in CI (mtg-sim #162): six Pro Tour pairs, mean gap 39.8 points; too far for a band, so it is a ratchet (a gap may shrink, not grow by more than 6). Open: live-results pairs, Modern pairs.
+- [~] **C2.** One cause found and fixed (mtg-sim #160): noncreature permanents attacked and blocked as 2/2s, about a third of all attack declarations. Prowess loses 5-6 points per cell. Open: it is still above its real results; re-measure the #134 tables and keep looking. **Second finding (#134 comments):** in Prowess vs Mono-Green Landfall the Landfall deck is what is wrong. It makes one land drop a turn, so its landfall creatures see under one trigger a game (Chocobo 0.9, Harmonizer 0.3) and it plays as sixteen small creatures. Next: Icetill Explorer's extra land drop, fetch lands counting twice, land sequencing, in the Landfall match APL (runs the GPU gate).
 - [x] **C3.** Drift check in CI (mtg-sim #156): 35 registry keys whose match APL never names half or more of the deck's core cards are recorded in a baseline that can only shrink; a new one fails CI. `python tests/test_apl_deck_drift.py --report` prints them.
 - [~] **C4.** Labelled (mtg-sim #157): eleven archetypes run by another archetype's APL now print `[!MISMODEL BORROWED APL]` in gauntlet output. Open: actually rewrite or re-point them, most-played first (Modern Dimir Midrange, then `dimirexcruciator`, whose own APL never names Doomsday Excruciator). Each rewrite touches `apl/*_match.py`, so it runs the GPU gate.
 - [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
@@ -178,7 +180,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve #25 merged and live.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
 - [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
-- [~] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: meta descriptions and Open Graph (#17); accessibility (#15, #19).
+- [~] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19).
 - [ ] **T9.** README, CONTRIBUTING and a CI link check (#10).
 
 ### Profile
