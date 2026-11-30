@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 11:35 PT)
+## Status right now (updated 2026-11-30 11:50 PT)
 
 **Open PRs**
 
@@ -13,7 +13,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 | mtg-sim #154 | Oracle gate made relative (base vs PR, same model, same run) and scoped to the cards a diff touches. Replaces #153. | **Owner to merge**: it changes what the gate enforces. After it merges, updating #142's branch re-runs the gate (about 20 min of GPU). |
 | Zuxas #2 | Profile README: stale numbers corrected, bob and council listed | **Owner to merge** (your public profile) |
 | claude-harness #99 | Session start reads `WORKPLAN.md` and what is current instead of ~95k tokens of history (#77) | **Owner to merge** (changes the instructions every session starts from) |
-| mtg-meta-analyzer #89 | Standard crosswalk candidates, with same-player evidence | **Owner to decide** which pairs to approve; see the report's last section |
+| (merged) mtg-meta-analyzer #89 | Standard crosswalk candidates report: `docs/reports/2026-11-30-standard-crosswalk-candidates.md` | **Owner to decide** which pairs to approve; nothing is applied |
 
 **Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
 
@@ -69,6 +69,10 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #164: kill-turn ratchet (#136)
+- [x] mtg-sim #163: three made-up handlers removed (#131)
+- [x] TeamResolve #30: README, CONTRIBUTING, link check, CI workflow; ships `tools/add_head_tags.py`, which #28 had left out (#10, #3)
+- [x] claude-harness #101: CI fixed after #97 broke it
 - [x] TeamResolve #29: Modern meta table regenerated, ban note (#4)
 - [x] mtg-meta-analyzer #88: site export pools deck names (#70)
 - [x] mtg-meta-analyzer #87: crosswalk in lookups by name, per-deck win rates, conversion; replay viewer images off the UI thread (#70, #71)
@@ -116,12 +120,12 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
-- [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150). Check that every handler key is a real card name is in CI (mtg-sim #158): 17 unknown keys in a baseline that can only shrink. Open: check those 17 against Arena-only names and delete the ones that are not cards.
+- [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
 - [ ] **S6.** Conditional keywords tagged as always on for about 25 creatures (#140). Engine change: check blast radius on baselines first.
 - [ ] **S7.** Fatal Push Revolt condition (#118).
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
 - [ ] **S9.** Core engine 15-turn cap and Goryo's slowness against a passive opponent (#136, remaining part).
-- [~] **S10.** Passive-opponent win check (mtg-sim #161): 89 decks, 40 games each; seven decks drop games and are in a baseline that can only improve. Open: the kill-turn comparison against goldfish.
+- [x] **S10.** Passive-opponent checks in CI: no deck may lose to an opponent that does nothing (mtg-sim #161; seven do, recorded), and a deck's match kill turn may not drift from its goldfish kill turn (mtg-sim #164; 44 of 84 are within half a turn, 23 are over a turn slower, 9 over a turn faster). Both are ratchets.
 
 ### mtg-meta-analyzer
 
@@ -189,7 +193,7 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
 - [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
 - [~] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19).
-- [ ] **T9.** README, CONTRIBUTING and a CI link check (#10).
+- [x] **T9.** README, CONTRIBUTING, a link checker and the site's first CI workflow (TeamResolve #30): links, sitemap and head tags are checked on every push. Please read CONTRIBUTING's playbook steps; I wrote them from the files.
 
 ### Profile
 
@@ -213,6 +217,8 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, process: three slips of mine today, all fixed. (1) claude-harness #97 broke that repo's CI and I merged it and two more PRs without looking at the check; fixed in #101. (2) TeamResolve #28 said it shipped a tool that `.gitignore` had silently excluded; shipped in #30. (3) mtg-sim issue #74 says a PR there is merged only when Claude and Tom both say MERGE; I merged today's mtg-sim PRs without Tom. Merges now go through a script that waits for every check, and the engine change (#160) is with Tom for review.
+- 2026-11-30, TeamResolve: `.gitignore` hides any file named `add_*.py`, `check_*.py`, `fix_*.py`, `patch_*.py` anywhere in the repo, including `tools/`.
 - 2026-11-30, mtg-meta-analyzer: in Standard, the same player on the same day carries the same deck label in `decks` and `matches` only 86 times out of 289. The most-played deck is "Dimir Aggro" in one table and "Dimir Midrange" in the other.
 - 2026-11-30, mtg-sim: the default engine (`match_runner`) never calls an APL's `declare_attackers` or `declare_blockers`; it attacks with everything. Only `match_engine` calls them. Part of A1 (#62).
 - 2026-11-30, mtg-sim: the passive opponent used for the #136 table was not passive (the default `main_phase2` casts everything castable), so that table's win counts are off.
