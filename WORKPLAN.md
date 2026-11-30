@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 09:45 PT)
+## Status right now (updated 2026-11-30 10:00 PT)
 
 **Open PRs**
 
@@ -64,6 +64,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #156: APL/deck drift check in CI (#139, part)
 - [x] mtg-sim #155: 2026-11-30 Banned and Restricted announcement applied (#138, part)
 - [x] claude-harness #86: verify_oracle gives the thinking model room (mtg-sim #147)
 - [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
@@ -125,7 +126,7 @@ This block and the checkboxes below are updated after every merge.
 
 - [ ] **C1.** Calibration gate: compare sim matchups to PT and live results, fail CI outside a band (#134).
 - [ ] **C2.** Find why Izzet Prowess is overrated (creatures die 1.24 burned + 0.67 blocking per game) (#134).
-- [ ] **C3.** Drift lint: an APL must reference its deck's core cards; flag borrowed APLs (#139).
+- [x] **C3.** Drift check in CI (mtg-sim #156): 35 registry keys whose match APL never names half or more of the deck's core cards are recorded in a baseline that can only shrink; a new one fails CI. `python tests/test_apl_deck_drift.py --report` prints them.
 - [ ] **C4.** Fix the worst of the 39 drifted APLs, most-played archetypes first (#139).
 - [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
 - [x] **C6.** 2026-11-30 Banned and Restricted announcement applied (mtg-sim #155): override list updated, nine newly illegal deck files recorded, comments on mtg-sim #138 and TeamResolve #24.
