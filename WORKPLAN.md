@@ -1,0 +1,157 @@
+# Zuxas repos: work plan
+
+Updated 2026-11-30. One checklist for everything open across the five repos.
+Core-War-Reimagined is Colt's and is not in scope.
+
+## How to work this file
+
+- Work top to bottom inside each phase. One pull request per item, with a test.
+- Before starting an item, check for an open PR on the same issue.
+- Tick the box and add the PR number when it merges. Add new findings at the bottom.
+- Commits are signed from the PC (wip branch, then `signpush.ps1`), so GitHub shows "Verified".
+
+**Rules that do not change**
+
+- Never write to the live database (`E:\mtg-data\mtg_meta.db`). Test on a scratch copy.
+- Never switch the PC's checkouts or re-enable scheduled tasks. Those are owner items.
+- mtg-meta-analyzer hot zones (schema, write paths, scrapers, MTGA log parser): open the PR, state the blast radius, leave it for owner review.
+- Do not merge past a red check. Say why it is red and leave it.
+- `.env` files are off-limits. No private paths in public issues.
+
+**Legend:** `[x]` done, `[ ]` to do, `[~]` part done, `[!]` needs the owner.
+
+---
+
+## Done on 2026-11-30
+
+- [x] mtg-sim #141: CI hardening (fork guard, file names via environment)
+- [x] mtg-sim #143: mulligan `bottom()` shortfall (#127, closed)
+- [x] mtg-sim #144: follow playbook redirect stubs (#128, part)
+- [x] mtg-sim #145: per-game card copy without deepcopy (#137, part)
+- [x] mtg-sim #148: new tests run in CI
+- [x] claude-harness #78: nightly reports a failed night (#75, closed)
+- [x] claude-harness #79: gate chunked factory, optimizer, grinder (#73, part)
+- [x] mtg-meta-analyzer #75: scrapes store the canonical label (#73, part 1)
+- [x] mtg-meta-analyzer #76: standings default to most-played, `idx_decks_arch` (#70, #68, part 1)
+- [x] mtg-meta-analyzer #78: Event Optimizer real matchups and cut record (#74, closed)
+
+---
+
+## Phase 0: owner decisions (blocks other work)
+
+- [!] **O1.** Merge or reject mtg-sim PR #142 (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
+- [!] **O2.** Review mtg-meta-analyzer PR #77 (predictions validator and schedule). Adds a scheduled write to `predictions`.
+- [!] **O3.** Say whether hot-zone PRs may be merged once green, or always wait for review. #75 and #76 were merged without waiting.
+- [!] **O4.** GitHub setting on mtg-sim: require approval for fork PR workflow runs.
+- [!] **O5.** Move the scheduled mtg-meta-analyzer checkout from the October branch to `main` (#67). Back up the database first. #75 is already merged, which was the precondition.
+- [!] **O6.** claude-harness: replay or drop the 188 local commits, 70 never pushed (#76).
+- [!] **O7.** mtg-sim: merge or retire `modern-postban-arc` (#135).
+- [!] **O8.** Fix and re-enable the backup task; decide which harness scheduled tasks come back (#76).
+- [!] **O9.** Commit or discard the uncommitted Team Resolve and website files on the PC.
+- [!] **O10.** Decide the fate of unused meta-analyzer surfaces (#69) and whether `scipy` goes in `requirements.txt`.
+
+---
+
+## Phase 1: correctness that changes results
+
+### mtg-sim
+
+- [ ] **S1.** Oracle AI gate baseline (#147, #146): record known discrepancies per file, fail only on new ones, add `timeout-minutes`, retry empty model replies. Unblocks O1 and every later APL PR.
+- [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
+- [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part).
+- [ ] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129).
+- [ ] **S5.** Split-card handlers never match; remove handlers for cards that do not exist (#131).
+- [ ] **S6.** Conditional keywords tagged as always on for about 25 creatures (#140). Engine change: check blast radius on baselines first.
+- [ ] **S7.** Fatal Push Revolt condition (#118).
+- [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
+- [ ] **S9.** Core engine 15-turn cap and Goryo's slowness against a passive opponent (#136, remaining part).
+- [ ] **S10.** Passive-opponent test in CI for every match APL: no deck may lose to an opponent that does nothing.
+
+### mtg-meta-analyzer
+
+- [ ] **M1.** Label crosswalk between `decks` (mtgtop8 names) and `matches` (melee names) (#70 part 2).
+- [ ] **M2.** Per-event label instability and the guess share in EV vs Field (#70, remaining).
+- [ ] **M3.** Spicerack source fails 70 of 70 attempts (#73, remaining). Scraper: hot zone.
+- [ ] **M4.** `source_archetype` column to keep the raw label (#73). Schema: hot zone.
+- [ ] **M5.** MTGMelee recency gap live probes (#18). Needs the owner's melee.gg access.
+- [ ] **M6.** Guides sync and a freshness chip for guides, scraped matrix, Untapped premium (#69, remaining).
+
+### claude-harness
+
+- [ ] **H1.** Move optimizer and grinder paired runs out of process (#73, remaining).
+- [ ] **H2.** `--parallel` vs sequential gauntlet equivalence on a live run (#54).
+
+---
+
+## Phase 2: calibration and coverage (mtg-sim)
+
+- [ ] **C1.** Calibration gate: compare sim matchups to PT and live results, fail CI outside a band (#134).
+- [ ] **C2.** Find why Izzet Prowess is overrated (creatures die 1.24 burned + 0.67 blocking per game) (#134).
+- [ ] **C3.** Drift lint: an APL must reference its deck's core cards; flag borrowed APLs (#139).
+- [ ] **C4.** Fix the worst of the 39 drifted APLs, most-played archetypes first (#139).
+- [ ] **C5.** Banned-card check on deck files: 27 of 68 Standard files hold cards banned 2026-08-10 (#138). Add to CI.
+- [ ] **C6.** Apply the 2026-11-30 Banned and Restricted announcement: list affected decks and guides, comment on mtg-sim #138 and TeamResolve #24.
+- [ ] **C7.** APLs for the 5 played archetypes with none; replace Modern DB-only stubs for top decks (#138).
+- [ ] **C8.** Refresh Standard field weights from May (#138).
+- [ ] **C9.** 159 Standard reprints with no auto-handler (#112).
+
+---
+
+## Phase 3: architecture
+
+- [ ] **A1.** Unify the two engines so both call the same APL hooks (#62). Largest item; write a spec first.
+- [ ] **A2.** Declarative, non-executable APL schema and interpreter (#124, harness #39).
+- [ ] **A3.** claude-harness session start: stop reading about 95k tokens of history and files no longer produced (#77).
+- [ ] **A4.** mtg-meta-analyzer `CLAUDE.md` is 142 KB: move the changelog to `docs/CHANGELOG.md`, keep current state only (#66).
+- [ ] **A5.** ISO date columns and `ANALYZE` in maintenance (#68 part 2). Schema: hot zone.
+
+---
+
+## Phase 4: performance, hygiene, content
+
+### Performance
+
+- [ ] **P1.** mtg-meta-analyzer startup: move the MTGA log parse off the UI thread, lazy scipy import, async card images (#71).
+- [ ] **P2.** ML features off: add `pyarrow` and `gensim`, retrain the 7-month-old models, fail loudly when missing (#72).
+- [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
+
+### Hygiene
+
+- [ ] **Y1.** mtg-sim: rotted `tests/test_api.py`, key-dependent test, 14-card sideboard, tag-pinned actions (#133).
+- [ ] **Y2.** mtg-sim: `api/sim_api.py::_run_bo3_set` undefined names; delete if dead (#130, remaining).
+- [ ] **Y3.** claude-harness: two hardcoded machine paths, stale `master`, about 39 dead branches (#74). Branch deletion needs the owner.
+- [ ] **Y4.** mtg-sim #74 plan-and-status issue: update or close.
+
+### TeamResolve site
+
+- [ ] **T1.** Current playbooks for the 9 most-played decks with no guide (#24). Content: needs the team.
+- [ ] **T2.** Regenerate `data/modern-meta.json`; it is frozen at 2026-10-16 (#4).
+- [ ] **T3.** Wrong relative JS paths in Modern playbooks (#2); repair the audit tools (#3).
+- [ ] **T4.** Decklists that do not add up to 60/15 (#12); misspelled card names (#14).
+- [ ] **T5.** Duplicate tooltip on 28 playbooks (#13); dead `matchup-data-loader.js` (#16).
+- [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
+- [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
+- [ ] **T8.** SEO, 404, robots, sitemap (#17, #18); accessibility (#15, #19); pinned Font Awesome (#20).
+- [ ] **T9.** README, CONTRIBUTING and a CI link check (#10).
+
+### Profile
+
+- [ ] **Z1.** Profile README stats and project list (Zuxas #1).
+
+---
+
+## Suggested order
+
+1. S1 (unblocks O1 and all APL work), then S3, S4, S5, S8.
+2. C5 and C6 (the ban announcement is today).
+3. M1, then C1 and C2.
+4. A4 and A3 (cheap, cut every session's cost).
+5. P1, P2, Y1, Y2.
+6. T2 to T9.
+7. A1 and A2 last, each with a written spec.
+
+## New findings
+
+Add here: date, repo, one line, issue number.
+
+- 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
