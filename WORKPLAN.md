@@ -3,11 +3,26 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
+## Status right now (updated 2026-11-30 07:55 PT)
+
+**Open PRs**
+
+| PR | What | Waiting on |
+|---|---|---|
+| mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** The Oracle gate failed three times with three different verdict sets, none in lines the PR changes. I will not merge past a red gate. |
+| mtg-meta-analyzer #84 | Modern label crosswalk applied at the join | CI, then I merge |
+
+**In progress:** re-measure crosswalk coverage on a scratch copy after #84 merges.
+
+**Next up:** S1b (make the Oracle gate usable: check only cards the diff touches, fix the empty replies), then C1/C2 calibration, P1 startup.
+
+This block and the checkboxes below are updated after every merge.
+
 ## How to work this file
 
 - Work top to bottom inside each phase. One pull request per item, with a test.
 - Before starting an item, check for an open PR on the same issue.
-- Tick the box and add the PR number when it merges. Add new findings at the bottom.
+- Tick the box and add the PR number when it merges, and refresh the status block at the top, after every merge. Add new findings at the bottom.
 - Commits are signed from the PC (wip branch, then `signpush.ps1`), so GitHub shows "Verified".
 
 **Rules that do not change**
@@ -40,16 +55,20 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [x] claude-harness #80: this file
 - [x] mtg-meta-analyzer #80: ML status (#72, part)
 - [x] mtg-sim #152: tests/test_api.py repaired (#133, part)
+- [x] mtg-meta-analyzer #77: predictions scored on ended weeks, scheduled (#69, part)
+- [x] mtg-meta-analyzer #81: label gap measured, crosswalk proposed (#70 part 2)
+- [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
+- [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
 
 ---
 
 ## Phase 0: owner decisions (blocks other work)
 
-- [!] **O1.** (gate re-running against the new baseline since #149 merged) Merge or reject mtg-sim PR #142 (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
-- [!] **O2c.** Merge TeamResolve PR #25 after a look in a browser (one tooltip on hover; nav icons).
-- [!] **O1b.** Re-run the Oracle gate on mtg-sim #142 once the gemma4 update is done (uses the PC's GPU for about an hour). The 2026-11-30 re-run was spoiled by the update.
-- [!] **O2b.** Review mtg-meta-analyzer PR #79 (CLAUDE.md trim; rewords rule 1).
-- [!] **O2.** Review mtg-meta-analyzer PR #77 (predictions validator and schedule). Adds a scheduled write to `predictions`.
+- [!] **O1.** Merge or reject mtg-sim PR #142 (three gate runs, three different results; see the PR comments) (Amulet Pact auto-loss, 20 free casts, repeated dict keys). Only the Oracle AI gate is red, on code already on `main` (#147).
+- [x] **O2c.** TeamResolve #25 merged on the owner's go-ahead; live site serves Font Awesome 6.5.2. Owner: hover a card on a playbook to confirm one tooltip.
+- [x] **O1b.** Gate re-run after the gemma4 update: failed again (35 empty replies, 5 different "new" cards). The gate is the problem, not the PR: see S1b.
+- [x] **O2b.** CLAUDE.md trim merged as mtg-meta-analyzer #82 (replaced #79).
+- [x] **O2.** (merged on the owner's go-ahead) mtg-meta-analyzer PR #77 (predictions validator and schedule). Adds a scheduled write to `predictions`.
 - [!] **O3.** Say whether hot-zone PRs may be merged once green, or always wait for review. #75 and #76 were merged without waiting.
 - [!] **O4.** GitHub setting on mtg-sim: require approval for fork PR workflow runs.
 - [!] **O5.** Move the scheduled mtg-meta-analyzer checkout from the October branch to `main` (#67). Back up the database first. #75 is already merged, which was the precondition.
@@ -66,6 +85,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 ### mtg-sim
 
 - [~] **S1.** Oracle AI gate baseline (#147, #146). Done in mtg-sim #149: baseline of the 65 known discrepancies, fail only on new ones, `timeout-minutes: 120`. Open: retry empty model replies; limit the check to cards the diff touches.
+- [ ] **S1b.** Make the Oracle gate usable (#147): 35 of ~99 checks return an empty reply even with Ollama up, and verdicts differ run to run. Check only cards whose lines the diff touches; retry empty replies; consider majority-of-3 per card.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
@@ -78,7 +98,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 ### mtg-meta-analyzer
 
-- [ ] **M1.** Label crosswalk between `decks` (mtgtop8 names) and `matches` (melee names) (#70 part 2).
+- [~] **M1.** Label crosswalk (#70 part 2). Measured and proposed in #81 (Modern: 47.7% of deck appearances had a name that exists in the results); owner approved all 15 pairs; applied at the join in #84 (open, CI). Open: re-measure after merge; extend to trends, conversion, placement matchups; Standard pairs.
 - [ ] **M2.** Per-event label instability and the guess share in EV vs Field (#70, remaining).
 - [ ] **M3.** Spicerack source fails 70 of 70 attempts (#73, remaining). Scraper: hot zone.
 - [ ] **M4.** `source_archetype` column to keep the raw label (#73). Schema: hot zone.
@@ -111,7 +131,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [ ] **A1.** Unify the two engines so both call the same APL hooks (#62). Largest item; write a spec first.
 - [ ] **A2.** Declarative, non-executable APL schema and interpreter (#124, harness #39).
 - [ ] **A3.** claude-harness session start: stop reading about 95k tokens of history and files no longer produced (#77).
-- [!] **A4.** mtg-meta-analyzer `CLAUDE.md` 144 KB -> 45 KB, history moved to `docs/CHANGELOG.md` (#66). PR #79 is open for the owner because it rewords non-negotiable rule 1.
+- [x] **A4.** mtg-meta-analyzer `CLAUDE.md` 146 KB -> 46 KB, history in `docs/CHANGELOG.md` (#66 closed). Merged as #82.
 - [ ] **A5.** ISO date columns and `ANALYZE` in maintenance (#68 part 2). Schema: hot zone.
 
 ---
@@ -137,7 +157,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 - [ ] **T2.** Regenerate `data/modern-meta.json`; it is frozen at 2026-10-16 (#4).
 - [~] **T3.** Wrong relative JS paths (#2) look fixed by the archive move; owner to confirm and close. Open: repair the audit tools (#3).
 - [ ] **T4.** Decklists that do not add up to 60/15 (#12); misspelled card names (#14).
-- [!] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve PR #25, open for the owner because merging deploys the live site and it has not been looked at in a browser.
+- [x] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve #25 merged and live.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
 - [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
 - [ ] **T8.** SEO, 404, robots, sitemap (#17, #18); accessibility (#15, #19). (Font Awesome is in PR #25.)
