@@ -3,23 +3,20 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 08:50 PT)
+## Status right now (updated 2026-11-30 09:05 PT)
 
 **Open PRs**
 
 | PR | What | Waiting on |
 |---|---|---|
 | mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** Gate red three times with three different verdict sets, none in lines the PR changes. |
-| mtg-sim #153 | Oracle gate counts only cards the diff touches | **Owner to merge**: it narrows what the gate enforces. |
-| claude-harness #86 | verify_oracle: give the thinking model room (root cause of the empty replies) | CI, then I merge |
+| mtg-sim #154 | Oracle gate made relative (base vs PR, same model, same run) and scoped to the cards a diff touches. Replaces #153. | **Owner to merge**: it changes what the gate enforces. After it merges, updating #142's branch re-runs the gate (about 20 min of GPU). |
 
 **Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
 
-**Owner decision needed:** S1c below (make the gate relative instead of absolute).
+**In progress:** P1, app startup time (no GPU).
 
-**In progress:** nothing running on the PC.
-
-**Next up:** C1/C2 calibration, P1 startup, M1 remainder (trends, conversion).
+**Next up:** C1/C2 calibration, M1 remainder (trends, conversion).
 
 This block and the checkboxes below are updated after every merge.
 
@@ -64,6 +61,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #81: label gap measured, crosswalk proposed (#70 part 2)
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
+- [x] claude-harness #86: verify_oracle gives the thinking model room (mtg-sim #147)
 - [x] TeamResolve #25: one tooltip, dead loader removed, Font Awesome pinned (#13, #16, #20)
 
 ---
@@ -91,8 +89,8 @@ This block and the checkboxes below are updated after every merge.
 ### mtg-sim
 
 - [~] **S1.** Oracle AI gate baseline (#147, #146). Done in mtg-sim #149: baseline of the 65 known discrepancies, fail only on new ones, `timeout-minutes: 120`. Open: retry empty model replies; limit the check to cards the diff touches.
-- [~] **S1b.** Oracle gate (#147). Empty replies: root cause found (gemma4 is a thinking model; a ~3,500-token prompt in a 4,096-token context leaves no room to answer). Fixed by giving it room: claude-harness #86 and the PC's local copy. Diff scoping: mtg-sim #153 (open for owner). Replaying the three failed runs through #153: 0, 3 and 1 in-scope "new" cards instead of 0, 7 and 5.
-- [!] **S1c.** Owner decision: make the gate relative. Verify base and PR versions of the touched cards in the same run and fail only on PASS -> FAIL. The absolute verdict is not stable: the same file gave 5/6, 3/8 and 5/6 pass/fail across three runs with different cards failing, and turning thinking off fails every card.
+- [~] **S1b.** Oracle gate (#147). Empty replies: root cause found (gemma4 is a thinking model; a ~3,500-token prompt in a 4,096-token context leaves no room to answer). Fixed by giving it room: claude-harness #86 and the PC's local copy. Diff scoping: built in #153, now part of #154. claude-harness #86 merged. Replaying the three failed runs through #153: 0, 3 and 1 in-scope "new" cards instead of 0, 7 and 5.
+- [!] **S1c.** Built as mtg-sim #154, owner to merge: the gate is relative. Verify base and PR versions of the touched cards in the same run and fail only on PASS -> FAIL. The absolute verdict is not stable: the same file gave 5/6, 3/8 and 5/6 pass/fail across three runs with different cards failing, and turning thinking off fails every card.
 - [ ] **S2.** Triage the 65 existing gate FAILs: real gaps become issues, accepted simplifications go in the baseline with a reason.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
