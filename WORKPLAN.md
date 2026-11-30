@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-11-30 11:50 PT)
+## Status right now (updated 2026-11-30 12:25 PT)
 
 **Open PRs**
 
@@ -22,6 +22,8 @@ Core-War-Reimagined is Colt's and is not in scope.
 **Banned and Restricted, 2026-11-30:** Modern loses Basking Broodscale and Malevolent Rumble; Pioneer loses Wildgrowth Walker, Badgermole Cub, Academic Dispute, Monstrous Rage and gets Amalia back; Standard unchanged. Applied in mtg-sim #155. Nine deck files became illegal, including `amulet_titan_modern` (Malevolent Rumble). **Owner: Amulet Titan and the other three Modern lists need post-ban versions before any Modern number is trusted.**
 
 **Every saved match-mode number is stale as of mtg-sim #160 (2026-11-30).** Artifacts and enchantments were attacking and blocking as 2/2s in the default engine; that is fixed. Izzet Prowess drops 5-6 points per matchup, Boros vs Affinity 74.8 -> 60.5. **Owner: re-run the gauntlets before using any number for deck choice.**
+
+**Merge rule on mtg-sim (issue #74): Claude and Tom both say MERGE.** I had been merging there without Tom today. He has now reviewed #160 after the fact (KEEP-WITH-CHANGES) and said MERGE on #166 and #168 after holding the first version of each. Test-only additions that weaken nothing may go without him; engine and APL changes may not.
 
 **Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion).
 
@@ -69,6 +71,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #168: match loop does end-of-turn bookkeeping (#167; Tom: MERGE)
+- [x] mtg-sim #166: impending permanents do not fight until they are creatures (Tom: MERGE)
 - [x] mtg-sim #164: kill-turn ratchet (#136)
 - [x] mtg-sim #163: three made-up handlers removed (#131)
 - [x] TeamResolve #30: README, CONTRIBUTING, link check, CI workflow; ships `tools/add_head_tags.py`, which #28 had left out (#10, #3)
@@ -146,7 +150,7 @@ This block and the checkboxes below are updated after every merge.
 ## Phase 2: calibration and coverage (mtg-sim)
 
 - [~] **C1.** Calibration check in CI (mtg-sim #162): six Pro Tour pairs, mean gap 39.8 points; too far for a band, so it is a ratchet (a gap may shrink, not grow by more than 6). Open: live-results pairs, Modern pairs.
-- [~] **C2.** One cause found and fixed (mtg-sim #160): noncreature permanents attacked and blocked as 2/2s, about a third of all attack declarations. Prowess loses 5-6 points per cell. Open: it is still above its real results; re-measure the #134 tables and keep looking. **Second finding (#134 comments):** in Prowess vs Mono-Green Landfall the Landfall deck is what is wrong. It makes one land drop a turn, so its landfall creatures see under one trigger a game (Chocobo 0.9, Harmonizer 0.3) and it plays as sixteen small creatures. Next: Icetill Explorer's extra land drop, fetch lands counting twice, land sequencing, in the Landfall match APL (runs the GPU gate).
+- [~] **C2.** One cause found and fixed (mtg-sim #160): noncreature permanents attacked and blocked as 2/2s, about a third of all attack declarations. Prowess loses 5-6 points per cell. Open: it is still above its real results; re-measure the #134 tables and keep looking. **Second finding (#134 comments):** in Prowess vs Mono-Green Landfall the Landfall deck is what is wrong. It makes one land drop a turn, so its landfall creatures see under one trigger a game (Chocobo 0.9, Harmonizer 0.3) and it plays as sixteen small creatures. Next: Icetill Explorer's extra land drop, fetch lands counting twice, land sequencing, in the Landfall match APL (runs the GPU gate). **Third finding, fixed (mtg-sim #166, #168):** the match loop never ran end-of-turn bookkeeping. Impending permanents (Overlords) kept their time counters forever and never became creatures, and until-end-of-turn pumps never wore off. Now the end step runs in rules order: triggers, the opponent's window, cleanup on both sides. **Landfall plan (order agreed with Tom):** (1) Mightform Harmonizer's doubling must end at end of turn; (2) then the APL change (prototype on branch `wip/landfall-apl-sequencing`: creatures before the land, Escape Tunnel's second landfall, Icetill Explorer's extra land); (3) re-measure. Step 2 alone made one cell better and two worse, so it is not proposed.
 - [x] **C3.** Drift check in CI (mtg-sim #156): 35 registry keys whose match APL never names half or more of the deck's core cards are recorded in a baseline that can only shrink; a new one fails CI. `python tests/test_apl_deck_drift.py --report` prints them.
 - [~] **C4.** Labelled (mtg-sim #157): eleven archetypes run by another archetype's APL now print `[!MISMODEL BORROWED APL]` in gauntlet output. Open: actually rewrite or re-point them, most-played first (Modern Dimir Midrange, then `dimirexcruciator`, whose own APL never names Doomsday Excruciator). Each rewrite touches `apl/*_match.py`, so it runs the GPU gate.
 - [~] **C5.** Banned-card check in CI with a baseline that can only shrink (mtg-sim #151). It found 40 files: 28 Standard, 8 Modern, 4 Pioneer. Also removed Mox Opal and Faithless Looting from the stale Modern override. Open: replace the banned cards with real post-ban lists (needs lists).
@@ -217,6 +221,7 @@ Add here: date, repo, one line, issue number.
 
 - 2026-11-30, mtg-sim: Oracle AI gate fails on existing code, 65 of 99 checks, 68 minutes (#147).
 - 2026-11-30, mtg-sim: banned cards are in 40 deck files, not 27: Modern (Phlage, Lotus Field, Grief) and Pioneer (Cori-Steel Cutter) too (#138).
+- 2026-11-30, mtg-sim engine, still open: uncrewed Vehicles attack; animated lands are excluded from combat by `is_land()`; Escape Tunnel is an ordinary mana land in the engine; Fabled Passage is charged 1 life per fetch; there is no additional land play anywhere (`land_played` is one boolean); Mightform Harmonizer's doubling is permanent counters.
 - 2026-11-30, process: three slips of mine today, all fixed. (1) claude-harness #97 broke that repo's CI and I merged it and two more PRs without looking at the check; fixed in #101. (2) TeamResolve #28 said it shipped a tool that `.gitignore` had silently excluded; shipped in #30. (3) mtg-sim issue #74 says a PR there is merged only when Claude and Tom both say MERGE; I merged today's mtg-sim PRs without Tom. Merges now go through a script that waits for every check, and the engine change (#160) is with Tom for review.
 - 2026-11-30, TeamResolve: `.gitignore` hides any file named `add_*.py`, `check_*.py`, `fix_*.py`, `patch_*.py` anywhere in the repo, including `tools/`.
 - 2026-11-30, mtg-meta-analyzer: in Standard, the same player on the same day carries the same deck label in `decks` and `matches` only 86 times out of 289. The most-played deck is "Dimir Aggro" in one table and "Dimir Midrange" in the other.
