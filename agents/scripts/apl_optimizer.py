@@ -37,6 +37,7 @@ from copy import deepcopy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
+from apl_sandbox import reject_new_violations  # noqa: E402
 SIM_ROOT = sim_root()
 HARNESS_ROOT = harness_root()
 sys.path.insert(0, str(SIM_ROOT))
@@ -699,6 +700,20 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
                                    "issue": patch["issue"], "status": "not_found"})
                 continue
             
+            # The patch is model output: it must not add an import or an
+            # eval/exec/open that the APL did not already have (#73).
+            # ponytail: the patched APL is still loaded IN this process for the
+            # paired runs; move those into apl_sandbox.run_apl_subprocess when
+            # the paired-seed comparison can run out of process.
+            try:
+                reject_new_violations(current_source, patched_source)
+            except (ValueError, SyntaxError) as e:
+                log(f"    REJECTED: {str(e)[:160]}")
+                all_results.append({"iteration": iteration, "patch": i+1,
+                                   "issue": patch["issue"], "status": "rejected",
+                                   "error": str(e)[:200]})
+                continue
+
             # Write patched APL to temp file
             temp_dir = HARNESS_ROOT / "agents" / "temp"
             temp_dir.mkdir(exist_ok=True)

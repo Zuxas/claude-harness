@@ -41,6 +41,7 @@ sys.path.insert(0, str(SIM_ROOT))
 sys.path.insert(0, str(HARNESS_ROOT / "agents" / "scripts"))
 
 from agent_hardening import AgentLogger, check_ollama_health, ollama_breaker
+from apl_sandbox import reject_bad_code, run_apl_subprocess
 import urllib.request
 
 log = AgentLogger("gemma-chunked")
@@ -444,46 +445,35 @@ def assemble_apl(deck_name, format_name, card_catalog, config, keep_logic, prior
 # ---------------------------------------------------------------------------
 
 def validate_apl(code, deck_file):
-    """Compile, import, run 100 games."""
+    """AST-gate the model's code, then run 100 games OUT OF PROCESS (#73).
+
+    Same containment as gemma_apl_factory.validate_apl_code: the code is never
+    imported into this process. Fails closed."""
     try:
-        compile(code, "<generated>", "exec")
+        reject_bad_code(code)
     except SyntaxError as e:
         return False, "SyntaxError: " + str(e)
+    except ValueError as e:
+        return False, "Unsafe code rejected: " + str(e)
 
     temp_path = APL_DIR / "_temp_chunked.py"
     try:
         temp_path.write_text(code, encoding="utf-8")
-        if "apl._temp_chunked" in sys.modules:
-            del sys.modules["apl._temp_chunked"]
-        mod = importlib.import_module("apl._temp_chunked")
-        from apl.match_apl import MatchAPL, GenericMatchAPL
-        apl_cls = None
-        for v in vars(mod).values():
-            if isinstance(v, type) and issubclass(v, MatchAPL) and v is not MatchAPL:
-                apl_cls = v
-                break
-        if not apl_cls:
-            return False, "No MatchAPL subclass found"
-        apl = apl_cls()
-
-        from data.deck import load_deck_from_file
-        from engine.match_engine import run_match_set
-        main_a, _ = load_deck_from_file(deck_file)
-        main_b, _ = load_deck_from_file(deck_file)
-        results = run_match_set(apl, main_a, GenericMatchAPL(), main_b, n=100, mix_play_draw=True)
-        wr = results.win_rate_a()
-        if wr < 0.01:
-            return False, "0% WR -- broken"
-        if wr > 0.99:
-            return False, "100% WR -- broken"
-        return True, "Valid: {:.1f}% WR".format(wr * 100)
-    except Exception as e:
-        return False, "Error: " + str(e)
+        data = run_apl_subprocess(SIM_ROOT, "apl._temp_chunked", deck_file, 100, 42, mode="match")
     finally:
         if temp_path.exists():
             temp_path.unlink()
-        if "apl._temp_chunked" in sys.modules:
-            del sys.modules["apl._temp_chunked"]
+
+    if data.get("status") != "ran":
+        return False, "Smoke failed ({}): {}".format(data.get("status"), data.get("error") or "unknown")
+    wr = data.get("win_rate")
+    if wr is None:
+        return False, "Smoke returned no win_rate"
+    if wr < 0.01:
+        return False, "0% WR -- broken"
+    if wr > 0.99:
+        return False, "100% WR -- broken"
+    return True, "Valid: {:.1f}% WR".format(wr * 100)
 
 
 # ---------------------------------------------------------------------------

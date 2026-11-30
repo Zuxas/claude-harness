@@ -74,15 +74,12 @@ def _smoke_python(sim_root):
     return sys.executable
 
 
-def reject_bad_code(code):
-    """Raise ValueError if generated APL code won't parse, imports anything
-    outside the allowlist, or calls eval/exec/open/compile/__import__. Run this
-    BEFORE the code is ever written to disk or executed, so hostile or broken
-    model output is never persisted or imported (#2). ast.parse raises
-    SyntaxError, which callers treat as a rejection too."""
-    tree = _ast.parse(code)
+def code_violations(code):
+    """Every disallowed construct in `code`, one entry per occurrence: imports
+    outside the allowlist and calls to eval/exec/open/compile/__import__.
+    Raises SyntaxError if the code does not parse."""
     bad = []
-    for node in _ast.walk(tree):
+    for node in _ast.walk(_ast.parse(code)):
         if isinstance(node, _ast.Import):
             for a in node.names:
                 if a.name.split(".")[0] not in _ALLOWED_IMPORT_ROOTS:
@@ -94,9 +91,32 @@ def reject_bad_code(code):
         elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
             if node.func.id in _BANNED_CALLS:
                 bad.append(f"{node.func.id}()")
+    return bad
+
+
+def reject_bad_code(code):
+    """Raise ValueError if generated APL code won't parse, imports anything
+    outside the allowlist, or calls eval/exec/open/compile/__import__. Run this
+    BEFORE the code is ever written to disk or executed, so hostile or broken
+    model output is never persisted or imported (#2). ast.parse raises
+    SyntaxError, which callers treat as a rejection too."""
+    bad = code_violations(code)
     if bad:
         raise ValueError("disallowed constructs in generated APL: "
                          + ", ".join(sorted(set(bad))))
+
+
+def reject_new_violations(original, patched):
+    """For a model-written PATCH to a human-written APL (#73): raise ValueError
+    if the patched source has any disallowed construct the original did not.
+    The original may legitimately import things a generated APL may not
+    (`from __future__`, `re`, ...), so the whole file cannot go through
+    reject_bad_code -- but a patch must not add an import or an eval/exec/open.
+    Counted per occurrence: a second open() is new even if one already exists."""
+    from collections import Counter
+    added = Counter(code_violations(patched)) - Counter(code_violations(original))
+    if added:
+        raise ValueError("patch adds disallowed constructs: " + ", ".join(sorted(added)))
 
 
 def child_env():
