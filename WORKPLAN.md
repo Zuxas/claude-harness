@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 13:09 PT)
+## Status right now (updated 2026-12-03 13:29 PT)
 
 **Open PRs**
 
@@ -186,7 +186,7 @@ This block and the checkboxes below are updated after every merge.
 
 ## Phase 3: architecture
 
-- [~] **A1.** Unify the two engines (#62; owner's decision: `match_engine` is the core). Plan and steps 1-3 are on the issue (engine switch, comparison report, postcombat phase, default blocker). **2026-12-03, mtg-sim #203 (Tom: MERGE):** the core had no upkeep, end or cleanup step, so pumps lasted all game, Mobilize tokens stayed, impending/Vial/Sagas never advanced, revolt never ended, conditional keywords and Treasures did nothing; it now calls the same GameState steps as the runner. Core numbers moved 0-4 points; runner unchanged. **mtg-sim #204 (Tom: MERGE):** on the core 11.5% of attackers and 15% of blockers were noncreature permanents fighting as 2/2s; the engine now drops them and the base pilot uses the runner's rule. Prowess loses 5-6 points per cell on the core (vs Selesnya Landfall 57.0 -> 51.0, Pro Tour 37.1). Also checked and already right on the core: summoning sickness, tapped blockers, 40-turn cap, first/double strike, mana. Left: move the reactive code and the combo sampler onto the core, a goldfish-APL adapter of its own, then flip the drivers one at a time (step 5). New engine fixes go in GameState or in both loops.
+- [~] **A1.** Unify the two engines (#62; owner's decision: `match_engine` is the core). Plan and steps 1-3 are on the issue (engine switch, comparison report, postcombat phase, default blocker). **2026-12-03, mtg-sim #203 (Tom: MERGE):** the core had no upkeep, end or cleanup step, so pumps lasted all game, Mobilize tokens stayed, impending/Vial/Sagas never advanced, revolt never ended, conditional keywords and Treasures did nothing; it now calls the same GameState steps as the runner. Core numbers moved 0-4 points; runner unchanged. **mtg-sim #204 (Tom: MERGE):** on the core 11.5% of attackers and 15% of blockers were noncreature permanents fighting as 2/2s; the engine now drops them and the base pilot uses the runner's rule. Prowess loses 5-6 points per cell on the core (vs Selesnya Landfall 57.0 -> 51.0, Pro Tour 37.1). Also checked and already right on the core: summoning sickness, tapped blockers, 40-turn cap, first/double strike, mana. **Comparison re-run (mtg-sim #205):** same winner in the same seeded game 74.7% -> 81.2%, mean gap per pair 13.9 -> 6.0 points, pairs over 15 points apart 34 -> 8. The largest gaps left are pilot combat hooks only the core calls: Selesnya Landfall's own landfall doubling (65-272 combat damage per game on the core, so its Bo3 numbers are inflated until the parked `wip/selesnya-apl` lands after #154) and Bant Airbending holding attackers back. Left: move the reactive code and the combo sampler onto the core, a goldfish-APL adapter of its own, then flip the drivers one at a time (step 5). New engine fixes go in GameState or in both loops.
 - [ ] **A2.** Declarative, non-executable APL schema and interpreter (#124, harness #39).
 - [~] **A3.** Session-start protocol rewritten in claude-harness #99 (owner to merge). Open: split `MEMORY.md` and `IMPERFECTIONS.md` and triage the 82 open imperfections; that has to happen in the PC's working copy (#77).
 - [x] **A4.** mtg-meta-analyzer `CLAUDE.md` 146 KB -> 46 KB, history in `docs/CHANGELOG.md` (#66 closed). Merged as #82.
