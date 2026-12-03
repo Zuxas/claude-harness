@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 13:29 PT)
+## Status right now (updated 2026-12-03 13:55 PT)
 
 **Open PRs**
 
@@ -149,7 +149,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
 - [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler, Wildfire Wickerfolk, Warden of the Inner Sky, Bloodghast, Aven Heartstabber done (mtg-sim #186, #187, #192, #194). 3 cards still always-on: Keen-Eyed Curator (needs cards-exiled-with tracking), Kaito (a creature only on your turn), Stoic Sphinx (always-on is right on the opponent's turn).
 - [x] **S7.** Fatal Push revolt (#118): done in mtg-sim #183. Revolt is set by a sacrificed fetch or a combat death; tokens, exile, bounce and hand-written removals do not set it.
-- [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
+- [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice. The one that runs is the second (line 300, short: 2-5 lands plus a threat or removal); the first (line 188, the documented rules with manlands and Kaito) is dead. Owner to say which is intended; the change is a pilot file (GPU gate).
 - [~] **S9.** (#136) Checked 2026-12-03: the core engine's 15-turn cap is already gone (default 40, pinned by `test_games_play_out`); the only 15 left is the combo-sampler path, where every game ends by turn 6. What remains is pilot work: Goryo's and the 23 decks whose match pilot is over a turn slower than their goldfish (each fix runs the GPU gate).
 - [x] **S10.** Passive-opponent checks in CI: no deck may lose to an opponent that does nothing (mtg-sim #161; seven do, recorded), and a deck's match kill turn may not drift from its goldfish kill turn (mtg-sim #164; 44 of 84 are within half a turn, 23 are over a turn slower, 9 over a turn faster). Both are ratchets.
 
@@ -216,8 +216,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] **T3.** Wrong relative JS paths (#2) and the audit tools (#3): both confirmed fixed on main and closed 2026-12-03 (link check runs in CI since TeamResolve #30).
 - [~] **T4.** Card names (#14): TeamResolve #27 fixes the Lathiel spelling, gives 55 nickname spans the full card name for the tooltip, and unwraps deck names. Open, needs the team: `Duress, God of the Worthy` and `Dragonheart Escort` are not cards; decklists that do not add up to 60/15 (#12), including the made-up `Bloodline Cultivator` and `Postmaster Pell` in the Yawgmoth list.
 - [x] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve #25 merged and live.
-- [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
-- [~] **T7.** Missing image (#6): confirmed present, closed. Navigation (#11) done in TeamResolve #35: playbooks link Home and their format's guides, player pages link Strategies and Playbooks, Team links the journey. Stale content (#9): guide counts fixed and the spring events labelled as played (TeamResolve #36). Open, needs the team: current target events, April 2026 meta shares inside each playbook.
+- [~] **T6.** Owner approved 2026-12-03. Images (#7) done in TeamResolve #37: 40 MB of unused images deleted, background and hero logo as WebP (`images/` 43 MB -> 2.5 MB). Internal files (#8), TeamResolve #38: font demo pages removed, local paths out of `tools/` and `PALETTE_GUIDE.md`. Left for the owner to run locally (a merge would delete his local copies on pull): `git rm -r --cached deck-guide-intake.md graphify-out` and ignore `graphify-out/`. `CLAUDE.md` stays in the root.
+- [~] **T7.** Missing image (#6): confirmed present, closed. Navigation (#11) done in TeamResolve #35: playbooks link Home and their format's guides, player pages link Strategies and Playbooks, Team links the journey. Stale content (#9): guide counts fixed and the spring events labelled as played (TeamResolve #36). Current target added (TeamResolve #38): RC LA, Modern, linking the Esper Blink guide on Metafy. Open, needs the team: April 2026 meta shares inside each playbook.
 - [x] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19). **2026-12-03:** robots.txt added (#32), contrast (#31, closes #19) and keyboard/touch access (#34, closes #15) done; issues #17, #18, #10 closed.
 - [x] **T9.** README, CONTRIBUTING, a link checker and the site's first CI workflow (TeamResolve #30): links, sitemap and head tags are checked on every push. Please read CONTRIBUTING's playbook steps; I wrote them from the files.
 
