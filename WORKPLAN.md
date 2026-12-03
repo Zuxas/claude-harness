@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 05:51 PT)
+## Status right now (updated 2026-12-03 06:57 PT)
 
 **Open PRs**
 
@@ -71,6 +71,8 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #193: Treasures are spendable mana in a match: own pool bucket drawn on last, sacrificed as the mana is spent, counts for revolt (closes #185; Tom: HOLD on the end-of-turn version, MERGE after the rework). Calibration mean gap 42.2 -> 42.3.
+- [x] mtg-sim #192: Wildfire Wickerfolk, Warden of the Inner Sky and Bloodghast get their conditional keyword only while the condition holds (#140; Tom: HOLD twice, then MERGE). Numbers unchanged. Limits in #191 (keywords have no source; nothing runs when a permanent leaves the battlefield).
 - [x] mtg-sim #188: two lookups added this week were hot in the match profile; cached / skipped, 6-20% faster match sets, same results (#137; Tom: MERGE)
 - [x] mtg-sim #187: delirium is two-way, card types counted properly, Dragon's Rage Channeler no longer flies from turn 1 (#185, #140; Tom: MERGE). Grixis Midrange vs Boros Energy 53.0 -> 52.0.
 - [x] mtg-sim #186: the match loop runs the start-of-turn step: Sagas, Aether Vial, Delver, Dragon's Rage Channeler delirium (closes #184; Tom: HOLD, then MERGE). Numbers unchanged. Open: Treasures in a match and delirium switching off (#185).
@@ -144,7 +146,7 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
 - [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
-- [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler done (mtg-sim #186, #187). 7 cards still always-on: Keen-Eyed Curator, Kaito, Bloodghast, Warden of the Inner Sky, Stoic Sphinx, Aven Heartstabber, Wildfire Wickerfolk; each needs its condition evaluated in `_check_continuous`.
+- [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler, Wildfire Wickerfolk, Warden of the Inner Sky, Bloodghast done (mtg-sim #186, #187, #192). 4 cards still always-on because the engine does not track their condition: Keen-Eyed Curator (card types exiled with it), Kaito (your turn + loyalty), Stoic Sphinx (spells cast this turn), Aven Heartstabber (mana values in graveyard).
 - [x] **S7.** Fatal Push revolt (#118): done in mtg-sim #183. Revolt is set by a sacrificed fetch or a combat death; tokens, exile, bounce and hand-written removals do not set it.
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
 - [~] **S9.** (#136) Checked 2026-12-03: the core engine's 15-turn cap is already gone (default 40, pinned by `test_games_play_out`); the only 15 left is the combo-sampler path, where every game ends by turn 6. What remains is pilot work: Goryo's and the 23 decks whose match pilot is over a turn slower than their goldfish (each fix runs the GPU gate).
