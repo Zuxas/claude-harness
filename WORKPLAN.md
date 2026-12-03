@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 08:14 PT)
+## Status right now (updated 2026-12-03 08:29 PT)
 
 **Open PRs**
 
@@ -144,7 +144,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **S1b.** Oracle gate (#147). Empty replies: root cause found (gemma4 is a thinking model; a ~3,500-token prompt in a 4,096-token context leaves no room to answer). Fixed by giving it room: claude-harness #86 and the PC's local copy. Diff scoping: built in #153, now part of #154. claude-harness #86 merged. Replaying the three failed runs through #153: 0, 3 and 1 in-scope "new" cards instead of 0, 7 and 5.
 - [!] **S1c.** Built as mtg-sim #154, owner to merge: the gate is relative. Verify base and PR versions of the touched cards in the same run and fail only on PASS -> FAIL. The absolute verdict is not stable: the same file gave 5/6, 3/8 and 5/6 pass/fail across three runs with different cards failing, and turning thinking off fails every card.
 - [x] **S2.** Triaged 2026-12-03 (mtg-sim #199, `docs/oracle-gate-triage-2026-12-03.md`): 26 of the 65 are names with no effect in the pilot, 9 are engine-cast, 30 are resolved inside the pilot. 14 real gaps, grouped: mtg-sim #195 (spells cast free when the mana is not there, 20 places in 8 Modern pilots), #196 (wrong target or effect: World Breaker, Devourer, Ugin, Expedition Map, Galvanic Discharge, Orim's Chant, Fatal Push, Thoughtseize, Spelunking), #197 (Amulet Titan match pilot mana; Titan and Scapeshift unpaid), #198 (removal that skips hexproof, ward, revolt, dies triggers). Fixes are pilot changes: GPU gate, after #154.
-- [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
+- [~] **S3.** Spec written (mtg-sim #200, `docs/sb-plans-in-bo3-spec.md`): 36 pilots carry `SB_PLANS`, 2 carry `MATCHUP_SB_PLANS`; `run_bo3` only sideboards when the caller passes a plan; about half the plan sides list one entry per copy, which the parser drops. Next: step 1 of the spec (lookup on the pilot, one card-list shape, `run_bo3` asks the pilots, skipped-swap count) is engine-only, no GPU gate; then the audit in CI; then fixing the 181 broken plans (GPU gate).
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
 - [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
 - [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler, Wildfire Wickerfolk, Warden of the Inner Sky, Bloodghast, Aven Heartstabber done (mtg-sim #186, #187, #192, #194). 3 cards still always-on: Keen-Eyed Curator (needs cards-exiled-with tracking), Kaito (a creature only on your turn), Stoic Sphinx (always-on is right on the opponent's turn).
