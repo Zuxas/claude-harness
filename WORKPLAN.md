@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 07:50 PT)
+## Status right now (updated 2026-12-03 08:20 PT)
 
 **Open PRs**
 
@@ -180,7 +180,7 @@ This block and the checkboxes below are updated after every merge.
 - [!] **C6b.** Owner/team: post-ban lists for `amulet_titan_modern`, `eldrazi_ramp_modern`, `yawgmoth_modern` (Malevolent Rumble), `gruul_broodscale_modern` (deck is gone), and the five Pioneer files; then the Amulet APLs need the Rumble lines replaced. Modern field weights are stale: Broodscale was the most-played deck.
 - [ ] **C7.** APLs for the 5 played archetypes with none; replace Modern DB-only stubs for top decks (#138).
 - [ ] **C8.** Refresh Standard field weights from May (#138).
-- [ ] **C9.** 159 Standard reprints with no auto-handler (#112).
+- [ ] **C9.** 159 Standard reprints with no auto-handler (#112). Checked 2026-12-03: the only two used in a deck with no handler are Think Twice (one auto-generated list) and Zimone, All-Questioning; low value, left.
 
 ---
 
@@ -207,7 +207,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **Y1.** `tests/test_api.py` repaired (mtg-sim #152). Open: `test_anchor_amulet` judges the known-good Amulet list bad (re-check after #142), 14-card sideboard in `jeskai_control_modern.txt`, tag-pinned actions (#133).
 - [x] **Y2.** `api/sim_api.py` Bo3 matrix worker repaired and tested (mtg-sim #158): it had been split into two functions and crashed on its first pair.
 - [~] **Y3.** The two hardcoded machine paths are gone (claude-harness #97). Open, owner: delete the stale `master` and about 39 merged branches (#74).
-- [ ] **Y4.** mtg-sim #74 plan-and-status issue: update or close.
+- [x] **Y4.** mtg-sim #74: status comment added 2026-12-03 pointing at this file; left open as the home of the merge rule (owner may close).
 
 ### TeamResolve site
 
@@ -217,7 +217,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **T4.** Card names (#14): TeamResolve #27 fixes the Lathiel spelling, gives 55 nickname spans the full card name for the tooltip, and unwraps deck names. Open, needs the team: `Duress, God of the Worthy` and `Dragonheart Escort` are not cards; decklists that do not add up to 60/15 (#12), including the made-up `Bloodline Cultivator` and `Postmaster Pell` in the Yawgmoth list.
 - [x] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve #25 merged and live.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
-- [~] **T7.** Missing image (#6): confirmed present, closed. Open: navigation (#11), stale season content (#9).
+- [~] **T7.** Missing image (#6): confirmed present, closed. Navigation (#11) done in TeamResolve #35: playbooks link Home and their format's guides, player pages link Strategies and Playbooks, Team links the journey. Stale content (#9): guide counts fixed and the spring events labelled as played (TeamResolve #36). Open, needs the team: current target events, April 2026 meta shares inside each playbook.
 - [x] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19). **2026-12-03:** robots.txt added (#32), contrast (#31, closes #19) and keyboard/touch access (#34, closes #15) done; issues #17, #18, #10 closed.
 - [x] **T9.** README, CONTRIBUTING, a link checker and the site's first CI workflow (TeamResolve #30): links, sitemap and head tags are checked on every push. Please read CONTRIBUTING's playbook steps; I wrote them from the files.
 
