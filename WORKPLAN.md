@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 03:08 PT)
+## Status right now (updated 2026-12-03 03:57 PT)
 
 **Open PRs**
 
@@ -71,6 +71,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #183: Fatal Push checks revolt, a per-player flag for the turn (closes #118; Tom: HOLD, then MERGE). No baseline moved.
 - [x] TeamResolve #34: matchup rows, checklists and card names work from the keyboard and on touch (closes #15; one change in card-tooltips.js; also repairs checklists that were dead and invisible on 32 playbooks). Checked on the live Boros Energy page.
 - [x] TeamResolve #33: meta page says so when its newest event is over 14 days old (#4 stays open: nothing regenerates the file on a schedule)
 - [x] TeamResolve #32: robots.txt (closes #18; ignored by crawlers until the site has its own domain)
@@ -140,8 +141,8 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **S3.** Read `SB_PLANS` from match APLs in Bo3 (#128, remaining part). Needs a short spec first: 36 APLs carry plans in three shapes (keyed by role such as `aggro`/`control`, keyed by opponent in `MATCHUP_SB_PLANS`, cards as repeated names or as `"2 Annul"`), so the opponent-to-key mapping has to be decided.
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
 - [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
-- [ ] **S6.** Conditional keywords tagged as always on for about 25 creatures (#140). Engine change: check blast radius on baselines first.
-- [ ] **S7.** Fatal Push Revolt condition (#118).
+- [~] **S6.** Conditional keywords (#140): re-measured 2026-12-03. Only 8 cards are still affected, through one switch (`TAG_CONDITIONAL_SELF_GRANTS`); turning it off moves no baseline. Not flipped, because the real cause is bigger: **the match loop never runs the upkeep step** (mtg-sim issue #184: sagas never tick, Aether Vial gets no counters, Delver never flips, Dragon's Rage Channeler never grows, in matches). Next engine item.
+- [x] **S7.** Fatal Push revolt (#118): done in mtg-sim #183. Revolt is set by a sacrificed fetch or a combat death; tokens, exile, bounce and hand-written removals do not set it.
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
 - [ ] **S9.** Core engine 15-turn cap and Goryo's slowness against a passive opponent (#136, remaining part).
 - [x] **S10.** Passive-opponent checks in CI: no deck may lose to an opponent that does nothing (mtg-sim #161; seven do, recorded), and a deck's match kill turn may not drift from its goldfish kill turn (mtg-sim #164; 44 of 84 are within half a turn, 23 are over a turn slower, 9 over a turn faster). Both are ratchets.
