@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 01:56 PT)
+## Status right now (updated 2026-12-03 02:50 PT)
 
 **Open PRs**
 
@@ -71,6 +71,9 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] TeamResolve #31: low-opacity label and footer text raised to WCAG AA (closes #19; 42 files, colour values only; computed, not run through axe or Lighthouse)
+- [x] mtg-meta-analyzer #90: Dashboard freshness chip tooltip lists guides, scraped matrix and predictions age (#69 part 2, read-only)
+- [x] mtg-sim #182: an impending card that is bounced and recast is a creature again (Tom: MERGE; blink and reanimation not covered)
 - [x] mtg-sim #180: Mightform Harmonizer may double itself (#134; Tom: MERGE)
 - [x] mtg-sim #179: a spell's own "costs X less" is applied when it is cast (Hearth Elemental, Eddymurk Crab, affinity) (#176; Tom: HOLD, then MERGE)
 - [x] mtg-sim #177: Earthbender Ascension finds a tapped basic, counts as a landfall, pays out on every land from four counters (#134; Tom: MERGE)
