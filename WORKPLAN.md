@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 02:59 PT)
+## Status right now (updated 2026-12-03 03:08 PT)
 
 **Open PRs**
 
@@ -71,6 +71,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] TeamResolve #34: matchup rows, checklists and card names work from the keyboard and on touch (closes #15; one change in card-tooltips.js; also repairs checklists that were dead and invisible on 32 playbooks). Checked on the live Boros Energy page.
 - [x] TeamResolve #33: meta page says so when its newest event is over 14 days old (#4 stays open: nothing regenerates the file on a schedule)
 - [x] TeamResolve #32: robots.txt (closes #18; ignored by crawlers until the site has its own domain)
 - [x] TeamResolve issues closed as already done, each checked on main: #2, #3, #6, #10, #17
@@ -152,7 +153,7 @@ This block and the checkboxes below are updated after every merge.
 - [ ] **M3.** Spicerack source fails 70 of 70 attempts (#73, remaining). Scraper: hot zone.
 - [ ] **M4.** `source_archetype` column to keep the raw label (#73). Schema: hot zone.
 - [ ] **M5.** MTGMelee recency gap live probes (#18). Needs the owner's melee.gg access.
-- [ ] **M6.** Guides sync and a freshness chip for guides, scraped matrix, Untapped premium (#69, remaining).
+- [~] **M6.** Freshness for guides, scraped matrix and predictions is in the Dashboard chip tooltip (mtg-meta-analyzer #90). Open: guides sync in the weekly job (pipeline: needs owner sign-off), Untapped cookie age (#69).
 
 ### claude-harness
 
@@ -205,12 +206,12 @@ This block and the checkboxes below are updated after every merge.
 
 - [ ] **T1.** Current playbooks for the 9 most-played decks with no guide (#24). Content: needs the team.
 - [x] **T2.** `data/modern-meta.json` regenerated and live (TeamResolve #29): 2026-11-01 to 11-29, with a note that these events predate today's bans. The exporter now pools a deck's different stored names (mtg-meta-analyzer #88). Open in #4: nothing regenerates it on a schedule.
-- [~] **T3.** Wrong relative JS paths (#2) look fixed by the archive move; owner to confirm and close. Open: repair the audit tools (#3).
+- [x] **T3.** Wrong relative JS paths (#2) and the audit tools (#3): both confirmed fixed on main and closed 2026-12-03 (link check runs in CI since TeamResolve #30).
 - [~] **T4.** Card names (#14): TeamResolve #27 fixes the Lathiel spelling, gives 55 nickname spans the full card name for the tooltip, and unwraps deck names. Open, needs the team: `Duress, God of the Worthy` and `Dragonheart Escort` are not cards; decklists that do not add up to 60/15 (#12), including the made-up `Bloodline Cultivator` and `Postmaster Pell` in the Yawgmoth list.
 - [x] **T5.** Duplicate tooltip removed from 44 playbooks (#13), dead loader removed (#16), Font Awesome pinned with SRI (#20): TeamResolve #25 merged and live.
 - [ ] **T6.** Stop publishing internal working files (#8); remove about 40 MB of unused images (#7).
-- [ ] **T7.** Navigation (#11), stale season content (#9), missing image (#6).
-- [~] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19).
+- [~] **T7.** Missing image (#6): confirmed present, closed. Open: navigation (#11), stale season content (#9).
+- [x] **T8.** 404 page and generated sitemap are live (TeamResolve #26, #27; `python tools/build_sitemap.py`). Description, Open Graph and canonical tags on all 59 public pages (TeamResolve #28; `python tools/add_head_tags.py`). No robots.txt: it is only read at the host root, and the site is under `/TeamResolve/`. Open: per-deck preview image; accessibility (#15, #19). **2026-12-03:** robots.txt added (#32), contrast (#31, closes #19) and keyboard/touch access (#34, closes #15) done; issues #17, #18, #10 closed.
 - [x] **T9.** README, CONTRIBUTING, a link checker and the site's first CI workflow (TeamResolve #30): links, sitemap and head tags are checked on every push. Please read CONTRIBUTING's playbook steps; I wrote them from the files.
 
 ### Profile
