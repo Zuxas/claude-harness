@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 05:25 PT)
+## Status right now (updated 2026-12-03 05:51 PT)
 
 **Open PRs**
 
@@ -71,6 +71,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] mtg-meta-analyzer #82: CLAUDE.md history moved to docs/CHANGELOG.md (#66)
 - [x] mtg-meta-analyzer #84: Modern label crosswalk applied (#70 part 2)
 - [x] mtg-meta-analyzer #85: startup, no log parse or scipy import during construction (#71, part)
+- [x] mtg-sim #188: two lookups added this week were hot in the match profile; cached / skipped, 6-20% faster match sets, same results (#137; Tom: MERGE)
 - [x] mtg-sim #187: delirium is two-way, card types counted properly, Dragon's Rage Channeler no longer flies from turn 1 (#185, #140; Tom: MERGE). Grixis Midrange vs Boros Energy 53.0 -> 52.0.
 - [x] mtg-sim #186: the match loop runs the start-of-turn step: Sagas, Aether Vial, Delver, Dragon's Rage Channeler delirium (closes #184; Tom: HOLD, then MERGE). Numbers unchanged. Open: Treasures in a match and delirium switching off (#185).
 - [x] mtg-sim #183: Fatal Push checks revolt, a per-player flag for the turn (closes #118; Tom: HOLD, then MERGE). No baseline moved.
@@ -146,7 +147,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler done (mtg-sim #186, #187). 7 cards still always-on: Keen-Eyed Curator, Kaito, Bloodghast, Warden of the Inner Sky, Stoic Sphinx, Aven Heartstabber, Wildfire Wickerfolk; each needs its condition evaluated in `_check_continuous`.
 - [x] **S7.** Fatal Push revolt (#118): done in mtg-sim #183. Revolt is set by a sacrificed fetch or a combat death; tokens, exile, bounce and hand-written removals do not set it.
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice; ask which is intended, delete the other.
-- [ ] **S9.** Core engine 15-turn cap and Goryo's slowness against a passive opponent (#136, remaining part).
+- [~] **S9.** (#136) Checked 2026-12-03: the core engine's 15-turn cap is already gone (default 40, pinned by `test_games_play_out`); the only 15 left is the combo-sampler path, where every game ends by turn 6. What remains is pilot work: Goryo's and the 23 decks whose match pilot is over a turn slower than their goldfish (each fix runs the GPU gate).
 - [x] **S10.** Passive-opponent checks in CI: no deck may lose to an opponent that does nothing (mtg-sim #161; seven do, recorded), and a deck's match kill turn may not drift from its goldfish kill turn (mtg-sim #164; 44 of 84 are within half a turn, 23 are over a turn slower, 9 over a turn faster). Both are ratchets.
 
 ### mtg-meta-analyzer
@@ -196,7 +197,7 @@ This block and the checkboxes below are updated after every merge.
 
 - [x] **P1.** Startup (#71): the MTGA log parse (2.2 s) and the scipy import (1.3 s) no longer run while the window is built (mtg-meta-analyzer #85); puzzle boards draw cached card images and download the rest in the background (#86). The replay viewer and board panel do the same (#87).
 - [~] **P2.** ML features report unavailable instead of raising; `requirements-ml.txt` added (mtg-meta-analyzer #80). Owner: `python -m pip install --user -r requirements-ml.txt` on the PC. Open: retrain the models after M1.
-- [ ] **P3.** mtg-sim remaining copy and allocation cost after #145 (#137).
+- [~] **P3.** (#137) mtg-sim #188 removed two hot lookups (6-20% faster). Per-game card copies are still the largest cost (`_copy_card`, about a third of game time).
 
 ### Hygiene
 
