@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 20:30 PT)
+## Status right now (updated 2026-12-04 06:38 PT)
 
 **Open PRs**
 
@@ -254,3 +254,12 @@ Add here: date, repo, one line, issue number.
 - 2026-11-30, mtg-sim: the Oracle gate gives different verdicts run to run on unchanged code (Amulet of Vigor, Cultivator Colossus passed, then failed). The baseline removes known noise, not variance; the durable fix is checking only cards the diff touches (#147).
 - 2026-11-30, rule: say so before triggering anything that runs on the owner's PC (the Oracle gate uses the GPU for about an hour). PRs that touch `apl/*_match.py` trigger it.
 - 2026-11-30, mtg-sim: `gen/ban_list.py` listed two cards that were unbanned in 2024 (fixed in #151).
+
+### 2026-12-04 (morning)
+
+- mtg-sim #210 (Tom: MERGE): undefined names fixed (`math` in `attack_ev`; `{T}` in three card specs crashed when Llanowar Elves, Vivi Ornitier or Gene Pollinator resolved); 26 dead duplicate dict keys removed with every dict byte-identical before and after; CI lint now runs ruff F821/F601/F811. #130 closed. Left for the owner in #132: `sultaicontrol` threat model (two different values), `keep` defined twice in his Dimir pilot.
+- mtg-sim #209 filed: `sim_bridge` clocks are keyed by name only, so Modern Izzet Prowess and Mono Green Landfall race on their Standard clocks. Not fixed: the Modern clocks need re-measuring first.
+- mtg-sim #138 corrected: the three Modern "stub" decks are committed team gauntlet lists in `data/stub_decks.py`, not database-only; they have no sideboard and differ from the April deck files. Which list each key runs is the owner's call.
+- mtg-sim #181 (auto-filed test failure) closed: `main` has been green since.
+- TeamResolve #39: the Modern tab called RC Los Angeles the "current target"; the event was in October. Card reworded to "latest guide" (my error from #38).
+
