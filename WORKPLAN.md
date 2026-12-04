@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-04 10:38 PT)
+## Status right now (updated 2026-12-04 13:49 PT)
 
 **Open PRs**
 
@@ -277,4 +277,19 @@ Tom set the order: one leave-the-battlefield path, fetch lands, clocks by format
 - Engine comparison re-run before #216/#217: unchanged (mean gap 6.0, same winner 81.2%, 8 pairs over 15 points). Not committed; noted on #62. The remaining gap is the Bant Airbending and Selesnya Landfall pilots.
 
 Tom's calls on the open questions: keep the Modern stub lists until post-ban 75s exist (do not swap one stale list for another); keep the live `keep()` in the Dimir pilot until both are compared on real hands.
+
+### 2026-12-04 13:49 PT (owner: "you do it")
+
+The merges went through this time: mtg-sim #154 (relative Oracle gate), Zuxas #2, claude-harness #99. Pilot work is open again. #142 conflicted with main and is closed; its content was rebuilt.
+
+Merged, each with Tom's MERGE and a green Oracle gate:
+- mtg-sim #218: Amulet Titan no longer loses to its own Summoner's Pact (cast only when the lands in play pay {2}{G}{G} next upkeep; real colours; tutors Primeval Titan). Modern round robin: Amulet 23.9% -> 35.0%.
+- mtg-sim #219: flickering a token raised an error since #212 (my regression); fixed.
+- mtg-sim #222 (#195): 19 of 20 free-cast sites in 8 Modern pilots now require the real cost. The Solitude hardcast in the Jeskai Blink pilot is left on purpose: the gate's model returns an empty answer for Solitude in that file every run (mtg-sim #221).
+- mtg-sim #223: Selesnya Landfall pilot no longer applies its own landfall (permanent power doubling, a landfall for Badgermole Cub). Engine gap for its pairs: 28.5 -> 2.0 vs Bant Airbending, 18.0 -> 3.0 vs Mono Green Landfall.
+
+Open:
+- mtg-sim #224 (Mono Green Landfall sequencing): blocked by the Oracle gate twice on Escape Tunnel's second ability (unblockable), which no pilot models. Needs that ability modelled with `hold_fetch` / `crack_fetch`. The Izzet Spellementals pilot fix (`wip/spell3`) waits behind it. Together they take the calibration mean gap from 42.2 to about 35.6.
+- The gate is noisy: three of four pilot PRs needed their one re-run because the model answered differently on code the PR did not change. Each run is about 25 minutes of the owner's GPU for a multi-file PR.
+- Not started: the 193 broken sideboard plans, #196 (wrong targets), #197 (Amulet mana), #198 (hand-resolved removal), #178 (hand-set discounts), pilots using `hold_fetch`.
 
