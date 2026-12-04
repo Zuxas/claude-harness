@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 14:18 PT)
+## Status right now (updated 2026-12-03 20:09 PT)
 
 **Open PRs**
 
@@ -147,7 +147,7 @@ This block and the checkboxes below are updated after every merge.
 - [~] **S3.** Spec (mtg-sim #200), step 1 (#201: `run_bo3` asks the pilots, both list shapes read, moves skipped reported and marked `[!UNVALIDATED]`) and step 2 (#202: `tests/test_sb_plans.py` in CI with a baseline that can only shrink) done; Tom: MERGE on both. Baseline: 193 broken plans in 39 decks, 1,564 card moves that fail. Most failing moves: izzetlootingmcnamara 113, fourcolorcontrol 74, jeskailute 68, jeskaioculus / jeskaicontrol / dimiroculus / dimirexcruciator 66 each. Left: step 3, fix the plans deck by deck (pilot files: GPU gate, after #154).
 - [x] **S4.** `sim_bridge.get_kill_distribution` dead APL path (#129). mtg-sim #150.
 - [~] **S5.** Split-card handlers found; two made-up handlers removed (#131, mtg-sim #150); handler keys checked against real card names in CI (#158); three more made-up handlers removed (#163: Bloodline Cultivator, Postmaster Pell, Grief (extra)). 14 unknown keys left: 5 are Arena names with aliases, 9 could not be checked offline.
-- [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler, Wildfire Wickerfolk, Warden of the Inner Sky, Bloodghast, Aven Heartstabber done (mtg-sim #186, #187, #192, #194). 3 cards still always-on: Keen-Eyed Curator (needs cards-exiled-with tracking), Kaito (a creature only on your turn), Stoic Sphinx (always-on is right on the opponent's turn).
+- [~] **S6.** Conditional keywords (#140): Dragon's Rage Channeler, Wildfire Wickerfolk, Warden of the Inner Sky, Bloodghast, Aven Heartstabber done (mtg-sim #186, #187, #192, #194). Kaito no longer blocks (mtg-sim #207, Tom: MERGE; no measurable change, his other planeswalker rules still unmodelled). Dead tokens leave the graveyard at upkeep, combat and cleanup in both engines (mtg-sim #206, Tom: MERGE; 8% of combat deaths in a Standard sample were tokens; #191 stays open for the timing gap). Checked and left: runner upkeep runs after the draw (only Delver's reveal differs, statistically the same); Vehicles attack uncrewed (3 decks). 3 cards still always-on: Keen-Eyed Curator (needs cards-exiled-with tracking), Kaito (a creature only on your turn), Stoic Sphinx (always-on is right on the opponent's turn).
 - [x] **S7.** Fatal Push revolt (#118): done in mtg-sim #183. Revolt is set by a sacrificed fetch or a combat death; tokens, exile, bounce and hand-written removals do not set it.
 - [ ] **S8.** `dimir_midrange_jermey_match.py` defines `keep` twice. The one that runs is the second (line 300, short: 2-5 lands plus a threat or removal); the first (line 188, the documented rules with manlands and Kaito) is dead. Owner to say which is intended; the change is a pilot file (GPU gate).
 - [~] **S9.** (#136) Checked 2026-12-03: the core engine's 15-turn cap is already gone (default 40, pinned by `test_games_play_out`); the only 15 left is the combo-sampler path, where every game ends by turn 6. What remains is pilot work: Goryo's and the 23 decks whose match pilot is over a turn slower than their goldfish (each fix runs the GPU gate).
