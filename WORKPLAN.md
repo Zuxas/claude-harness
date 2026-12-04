@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-04 06:38 PT)
+## Status right now (updated 2026-12-04 10:38 PT)
 
 **Open PRs**
 
@@ -262,4 +262,19 @@ Add here: date, repo, one line, issue number.
 - mtg-sim #138 corrected: the three Modern "stub" decks are committed team gauntlet lists in `data/stub_decks.py`, not database-only; they have no sideboard and differ from the April deck files. Which list each key runs is the owner's call.
 - mtg-sim #181 (auto-filed test failure) closed: `main` has been green since.
 - TeamResolve #39: the Modern tab called RC Los Angeles the "current target"; the event was in October. Card reworded to "latest guide" (my error from #38).
+
+### 2026-12-04 10:38 PT (owner: "approve and continue all; ask Tom when unsure")
+
+Merge of mtg-sim #154, #142, claude-harness #99, Zuxas #2 was tried again after the owner's message and refused again by the permission system. They need the owner's own click. Pilot files stay parked behind #154.
+
+Tom set the order: one leave-the-battlefield path, fetch lands, clocks by format, cost discounts (all pilot files, parked), engine comparison, sideboard plans (parked). Done, each with Tom's MERGE:
+
+- mtg-sim #211: Sultai Control threat model counted from the list (no change in results).
+- mtg-sim #212, #215 (#191): `leave_battlefield` replaces 416 hand-written remove/append pairs in `engine/`; tokens cease to exist at once, revolt set on every leave; 11 control-change sites left on purpose.
+- mtg-sim #213 (#171): a fetch can be held and cracked later (`play_land(hold_fetch=True)`, `crack_fetch`); fetches never make mana. Exposed and fixed: a fetch that found nothing stayed in play and tapped for any colour every turn (1,085 times in the passive test). Ruby Storm passive baseline 26 -> 25, by hand, Tom approved. No pilot uses the hold yet.
+- mtg-sim #214 (#209 closed): `clock_for(name, fmt)`; Modern Izzet Prowess has its own clock (average T5.1, was racing on Standard's T7.0). Marked STALE (pre-ban list). The five drivers that use it were not run end to end (they need the database).
+- mtg-sim #216, #217: Enduring Curiosity returns as an enchantment when it dies, and the core now draws for it (each copy triggers, on both engines). Three Dimir lists vs 10 Standard decks: runner 48.1% -> 50.9%, core 43.7% -> 46.8%.
+- Engine comparison re-run before #216/#217: unchanged (mean gap 6.0, same winner 81.2%, 8 pairs over 15 points). Not committed; noted on #62. The remaining gap is the Bant Airbending and Selesnya Landfall pilots.
+
+Tom's calls on the open questions: keep the Modern stub lists until post-ban 75s exist (do not swap one stale list for another); keep the live `keep()` in the Dimir pilot until both are compared on real hands.
 
