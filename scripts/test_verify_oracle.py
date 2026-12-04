@@ -158,3 +158,21 @@ def test_selfcheck_scores_the_three_categories(monkeypatch):
     assert v.selfcheck() == 0
     _gemma(monkeypatch, lambda prompt: ("RESULT: FAIL", "stop"))   # the old behaviour
     assert v.selfcheck() == 1
+
+
+# ---- a card mentioned everywhere must still fit (mtg-sim #221) -------------
+
+def test_apl_context_shrinks_to_fit_and_keeps_every_mention(tmp_path):
+    apl = tmp_path / "pilot.py"
+    filler = "".join(f"    x{i} = {i}  # padding padding padding padding\n" for i in range(40))
+    apl.write_text("".join(f"{filler}    cast(SOLITUDE)  # mention {k}\n" for k in range(30)))
+    wide = v.grep_apl_context(str(apl), "Solitude")
+    fit = v.fit_apl_context(str(apl), "Solitude", budget=8000)
+    assert len(wide) > 8000 >= len(fit)
+    assert all(f"mention {k}\n" in fit for k in range(30))
+
+
+def test_apl_context_is_untouched_when_it_already_fits(tmp_path):
+    apl = tmp_path / "pilot.py"
+    apl.write_text("a = 1\ncast(SOLITUDE)\nb = 2\n")
+    assert v.fit_apl_context(str(apl), "Solitude") == v.grep_apl_context(str(apl), "Solitude")

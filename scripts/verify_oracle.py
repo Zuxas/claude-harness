@@ -91,6 +91,24 @@ def grep_apl_context(apl_path: str, card_name: str, context_lines: int = 25) -> 
     return "\n---\n".join(output_parts)
 
 
+def fit_apl_context(apl_path: str, card_name: str, budget: int = 16000) -> str:
+    """grep_apl_context, narrowed until it fits the model's context window.
+
+    A card mentioned all over a pilot (Solitude in the Jeskai Blink pilot:
+    36,000 characters at the default 25 lines each side) overfilled num_ctx;
+    the model spent the rest thinking and answered nothing, every run
+    (mtg-sim #221). Every mention is kept; only the lines around each shrink.
+    """
+    context = grep_apl_context(apl_path, card_name)
+    for around in (15, 8, 5, 3, 2, 1, 0):
+        if len(context) <= budget:
+            return context
+        context = grep_apl_context(apl_path, card_name, context_lines=around)
+    if len(context) > budget:
+        context = context[:budget] + "\n  ... (APL context truncated)\n"
+    return context
+
+
 # Engine files that hold the real card effects. Gemma sees the APL file only,
 # so cards whose effect lives here (Spell Snare, Lightning Bolt, Fatal Push...)
 # were reported as "not modeled" false positives (issue #74 section 3B). Feed it
@@ -201,7 +219,7 @@ def verify_card(card_name: str, apl_path: str, verbose: bool = True) -> int:
         print(f"  SKIP  {card_name} -- oracle text not found in local DB")
         return PASS  # not a failure, just skipped
 
-    context = grep_apl_context(apl_path, card_name)
+    context = fit_apl_context(apl_path, card_name)
     if not context:
         print(f"  SKIP  {card_name} -- not mentioned in {os.path.basename(apl_path)}")
         return PASS
