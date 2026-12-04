@@ -3,7 +3,7 @@
 Updated 2026-11-30. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-03 20:09 PT)
+## Status right now (updated 2026-12-03 20:30 PT)
 
 **Open PRs**
 
@@ -179,7 +179,7 @@ This block and the checkboxes below are updated after every merge.
 - [x] **C6.** 2026-11-30 Banned and Restricted announcement applied (mtg-sim #155): override list updated, nine newly illegal deck files recorded, comments on mtg-sim #138 and TeamResolve #24.
 - [!] **C6b.** Owner/team: post-ban lists for `amulet_titan_modern`, `eldrazi_ramp_modern`, `yawgmoth_modern` (Malevolent Rumble), `gruul_broodscale_modern` (deck is gone), and the five Pioneer files; then the Amulet APLs need the Rumble lines replaced. Modern field weights are stale: Broodscale was the most-played deck.
 - [ ] **C7.** APLs for the 5 played archetypes with none; replace Modern DB-only stubs for top decks (#138).
-- [ ] **C8.** Refresh Standard field weights from May (#138).
+- [~] **C8.** Standard field (#138). Measured current shares added as `standard_current` (mtg-sim #208; match seats 2026-09-27 to 11-22): Dimir Midrange 10.4, Mono Green Landfall 8.5, Azorius Control 5.1, Jund Sacrifice 4.9, Orzhov Lifegain 4.8; the Rhythm decks are at zero. `scripts/field_coverage.py` (in CI, report only): dedicated pilot 26.1% of seats, shared pilot 16.6%, no pilot 19.7%, banned cards in the list 10.7%. The default stays the May Pro Tour field on purpose (Tom agreed): too little of the current field can be played to trust a number. Open: pilots and lists for Jund Sacrifice, Orzhov Lifegain, Dimir Uldaros (C7).
 - [ ] **C9.** 159 Standard reprints with no auto-handler (#112). Checked 2026-12-03: the only two used in a deck with no handler are Think Twice (one auto-generated list) and Zimone, All-Questioning; low value, left.
 
 ---
