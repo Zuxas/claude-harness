@@ -128,3 +128,33 @@ def test_request_leaves_room_for_thinking_and_the_answer(monkeypatch):
     assert v.ask_gemma("prompt") == ("RESULT: PASS", "stop")
     assert sent["options"]["num_ctx"] >= 12288 and sent["options"]["num_predict"] >= 4096
     assert sent.get("think") is not False          # thinking off fails every card
+
+
+# ---- strategy is not a discrepancy (mtg-sim #225/#226) ---------------------
+
+def test_prompt_separates_strategic_choice_from_rules(stub_card, monkeypatch):
+    """The gate failed a pilot twice for using a legal ability only when
+    lethal. The prompt must tell the model that a narrower condition is the
+    pilot's choice, while a rules violation and a missing mechanic still fail."""
+    seen = {}
+    def fake(prompt):
+        seen["p"] = prompt
+        return "RESULT: PASS", "stop"
+    _gemma(monkeypatch, fake)
+    v.verify_card("X", "f.py", verbose=False)
+    p = seen["p"]
+    for needle in ("RULES VIOLATION", "MISSING MECHANIC", "STRATEGIC CHOICE",
+                   "NARROWER", "NOT a discrepancy", "BROADER"):
+        assert needle in p, needle
+
+
+def test_selfcheck_scores_the_three_categories(monkeypatch):
+    """--selfcheck passes only when the model passes the strategic choice and
+    fails the two real discrepancies."""
+    monkeypatch.setattr(v, "warm_up", lambda: None)
+    def honest(prompt):
+        return ("RESULT: PASS" if "pilot's choice" in prompt else "RESULT: FAIL"), "stop"
+    _gemma(monkeypatch, honest)
+    assert v.selfcheck() == 0
+    _gemma(monkeypatch, lambda prompt: ("RESULT: FAIL", "stop"))   # the old behaviour
+    assert v.selfcheck() == 1

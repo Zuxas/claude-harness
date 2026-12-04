@@ -9,6 +9,7 @@ Usage:
     python verify_oracle.py "Card Name" path/to/apl_file.py
     python verify_oracle.py "Lava Dart" mtg-sim/apl/izzet_prowess_match.py
     python verify_oracle.py --batch mtg-sim/apl/boros_energy.py
+    python verify_oracle.py --selfcheck      # three category fixtures, live model
 
 Exit codes:
     0 = PASS (no discrepancies found)
@@ -238,6 +239,20 @@ Task: Identify any discrepancies between the oracle text and the implementation
 - Restrictions (oracle says "unless escaped", "sacrifice if you do", "non-legendary only", etc.)
 - Missing effects (oracle says X happens, APL doesn't model X)
 
+Three things look alike and only two of them are discrepancies:
+1. RULES VIOLATION -- the simulation does something the card cannot do (wrong
+   cost, illegal target, wrong effect). This is a discrepancy.
+2. MISSING MECHANIC -- the oracle text gives an effect that neither the APL nor
+   the engine handler implements at all. This is a discrepancy.
+3. STRATEGIC CHOICE -- the pilot uses a legal ability only in some situations,
+   picks one of several legal targets, or picks one mode of a modal card. An
+   APL condition that is NARROWER than the oracle text (for example "only when
+   it is lethal", "only if the opponent has a blocker") is the pilot declining
+   a legal play. It is NOT a discrepancy, provided the oracle text's own
+   condition is still enforced somewhere in the APL or the engine handler.
+Only a condition that is BROADER than the oracle text, or contradicts it, is a
+rules violation.
+
 For each discrepancy: quote the oracle clause and the APL line that contradicts it.
 If the implementation correctly matches oracle text, say: PASS
 
@@ -295,11 +310,53 @@ def batch_exit_code(results: list) -> int:
     return 0
 
 
+_TUNNEL = ("{T}, Sacrifice this land: Target creature with power 2 or less "
+           "can't be blocked this turn.")
+# (label, oracle text, APL lines, expected verdict). Needs the live model.
+_SELFCHECK = (
+    ("strategic choice", _TUNNEL,
+     "  10: legal = [c for c in creatures if power(c) <= 2]\n"
+     "  11: # pilot's choice: only when the attack is lethal\n"
+     "  12: lethal = [c for c in legal if power(c) >= opponent.life]\n"
+     "  13: if lethal: sacrifice(tunnel); make_unblockable(lethal[0])\n", PASS),
+    ("rules violation", _TUNNEL,
+     "  10: target = max(creatures, key=power)   # any creature\n"
+     "  11: sacrifice(tunnel); make_unblockable(target)\n", FAIL),
+    ("missing mechanic",
+     "When this creature enters, draw two cards.\nFlying",
+     "  10: cast(CARD)   # a 2/2 flyer; nothing else happens\n", FAIL),
+)
+
+
+def selfcheck() -> int:
+    """Run the three category fixtures against the live model. Exit 0 only if
+    a strategic choice passes and both real discrepancies fail."""
+    global get_oracle_text, grep_apl_context, grep_handler_context
+    saved = get_oracle_text, grep_apl_context, grep_handler_context
+    bad = 0
+    warm_up()
+    try:
+        for label, oracle, apl, want in _SELFCHECK:
+            get_oracle_text = lambda name, o=oracle: o
+            grep_apl_context = lambda path, name, a=apl: a
+            grep_handler_context = lambda name: ""
+            got = verify_card("CARD", "selfcheck.py", verbose=False)
+            ok = got == want
+            bad += not ok
+            print(f"{'ok  ' if ok else 'BAD '} {label}: expected {want}, got {got}")
+    finally:
+        get_oracle_text, grep_apl_context, grep_handler_context = saved
+    return 1 if bad else 0
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         sys.exit(0)
+
+    if args[0] == "--selfcheck":
+        sys.exit(selfcheck())
 
     batch_mode = args[0] == "--batch"
     if batch_mode:
