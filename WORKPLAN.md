@@ -1,6 +1,6 @@
 # Zuxas repos: work plan
 
-Updated 2026-11-30. One checklist for everything open across the five repos.
+Updated 2026-12-04 15:50 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
 ## Status right now (updated 2026-12-04 13:49 PT)
@@ -289,7 +289,9 @@ Merged, each with Tom's MERGE and a green Oracle gate:
 - mtg-sim #223: Selesnya Landfall pilot no longer applies its own landfall (permanent power doubling, a landfall for Badgermole Cub). Engine gap for its pairs: 28.5 -> 2.0 vs Bant Airbending, 18.0 -> 3.0 vs Mono Green Landfall.
 
 Open:
-- mtg-sim #224 (Mono Green Landfall sequencing): blocked by the Oracle gate twice on Escape Tunnel's second ability (unblockable), which no pilot models. Needs that ability modelled with `hold_fetch` / `crack_fetch`. The Izzet Spellementals pilot fix (`wip/spell3`) waits behind it. Together they take the calibration mean gap from 42.2 to about 35.6.
+- mtg-sim #227 (replaces #224, #225, #226), merged 2026-12-04: Mono Green Landfall casts creatures before its lands and plays every land the turn allows. Escape Tunnel's second ability is modelled (`GameState.escape_tunnel_unblockable`, ends at cleanup); the pilot uses it only when lethal, otherwise fetches. The core engine no longer lets an unblockable attacker be blocked.
+- mtg-sim #228, merged 2026-12-04: Izzet Spellementals casts Hearth Elemental and Eddymurk Crab. Calibration mean gap 42.7 -> 35.6; Spellementals vs Mono-Green Landfall 1.6% -> 33.1% (Pro Tour 39.5%). Both decks stay UNVALIDATED; Prowess vs Spellementals is still 86.8% against 44.6%.
+- claude-harness #130, merged 2026-12-04: the Oracle verifier prompt separates a pilot's strategic choice from a rules violation or missing mechanic (the gate failed #225 and #226 on "only when lethal"). **Owner step:** pull the harness checkout the gate runner uses, then run `python scripts/verify_oracle.py --selfcheck` once with Ollama up.
 - The gate is noisy: three of four pilot PRs needed their one re-run because the model answered differently on code the PR did not change. Each run is about 25 minutes of the owner's GPU for a multi-file PR.
 - Not started: the 193 broken sideboard plans, #196 (wrong targets), #197 (Amulet mana), #198 (hand-resolved removal), #178 (hand-set discounts), pilots using `hold_fetch`.
 
