@@ -24,7 +24,12 @@ import re
 import urllib.request
 import urllib.error
 
-SIM_ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "mtg-sim")
+# The mtg-sim tree to read card data and engine handlers from. CI sets
+# SIM_ROOT to the pull request's own checkout; the default is a sibling
+# checkout, which on a dev machine can be a different branch from the one
+# being verified.
+SIM_ROOT = os.environ.get("SIM_ROOT") or os.path.join(
+    os.path.dirname(__file__), "..", "..", "mtg-sim")
 sys.path.insert(0, SIM_ROOT)
 
 # verify_card() result codes, chosen to equal the documented process exit codes:
