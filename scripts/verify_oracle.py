@@ -126,6 +126,46 @@ _HANDLER_FILES = (
 )
 
 
+def _set_elements(node):
+    """Yield element AST nodes of a set/frozenset/list/tuple literal, including
+    frozenset({...}) / set([...]) call forms."""
+    import ast
+    if isinstance(node, ast.Call):
+        for arg in node.args:
+            yield from _set_elements(arg)
+    elif isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+        yield from node.elts
+
+
+def resolved_here_cards(apl_path: str) -> set:
+    """Card names a pilot declares it resolves ITSELF, via a module-level
+    `RESOLVED_HERE = frozenset({CONST, ...})` of card-name constants (or string
+    literals). For these the engine handler is dead code -- the pilot does the
+    work -- so the verifier judges the APL alone and must not report them as
+    "not modeled" for lacking a handler. Empty set if the pilot declares none.
+    """
+    import ast
+    try:
+        tree = ast.parse(open(apl_path, encoding="utf-8").read())
+    except (OSError, SyntaxError):
+        return set()
+    consts, members = {}, set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) \
+                and isinstance(node.value.value, str):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    consts[t.id] = node.value.value
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "RESOLVED_HERE" for t in node.targets):
+            for elt in _set_elements(node.value):
+                if isinstance(elt, ast.Name):
+                    members.add(elt.id)
+                elif isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                    members.add(elt.value)
+    return {consts.get(m, m) for m in members}
+
+
 def grep_handler_context(card_name: str, context_lines: int = 8,
                          max_chars: int = 6000) -> str:
     """Lines near every mention of card_name across the engine handler files.
@@ -229,17 +269,27 @@ def verify_card(card_name: str, apl_path: str, verbose: bool = True) -> int:
         print(f"  SKIP  {card_name} -- not mentioned in {os.path.basename(apl_path)}")
         return PASS
 
-    handler = grep_handler_context(card_name)
-    handler_section = (
-        f"""
+    if card_name in resolved_here_cards(apl_path):
+        # The pilot resolves this card itself; its engine handler does not run,
+        # so showing it only invites false "the handler doesn't do X" reports.
+        handler_section = """
+NOTE: this pilot resolves this card ITSELF (it is listed in the pilot's
+RESOLVED_HERE set), so the engine handler for it does NOT run and is not shown.
+Judge the card against the APL IMPLEMENTATION above ALONE. Do not report it as
+"not modeled" because no engine handler is present -- there is deliberately none.
+"""
+    else:
+        handler = grep_handler_context(card_name)
+        handler_section = (
+            f"""
 ENGINE HANDLER CODE (the card's real effect usually lives here, not in the APL;
 if the effect is implemented here, the card IS modeled -- do not report it as
 "not modeled" just because the APL file does not repeat it):
 {handler}
 """
-        if handler
-        else ""
-    )
+            if handler
+            else ""
+        )
 
     prompt = f"""You are auditing an MTG simulation against official oracle text. The
 simulation is split in two: an APL (Action Priority List) decides WHEN to play a
