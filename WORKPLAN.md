@@ -1,6 +1,6 @@
 # Zuxas repos: work plan
 
-Updated 2026-12-04 15:50 PST. One checklist for everything open across the five repos.
+Updated 2026-12-04 17:31 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
 ## Status right now (updated 2026-12-04 13:49 PT)
@@ -291,7 +291,13 @@ Merged, each with Tom's MERGE and a green Oracle gate:
 Open:
 - mtg-sim #227 (replaces #224, #225, #226), merged 2026-12-04: Mono Green Landfall casts creatures before its lands and plays every land the turn allows. Escape Tunnel's second ability is modelled (`GameState.escape_tunnel_unblockable`, ends at cleanup); the pilot uses it only when lethal, otherwise fetches. The core engine no longer lets an unblockable attacker be blocked.
 - mtg-sim #228, merged 2026-12-04: Izzet Spellementals casts Hearth Elemental and Eddymurk Crab. Calibration mean gap 42.7 -> 35.6; Spellementals vs Mono-Green Landfall 1.6% -> 33.1% (Pro Tour 39.5%). Both decks stay UNVALIDATED; Prowess vs Spellementals is still 86.8% against 44.6%.
-- claude-harness #130, merged 2026-12-04: the Oracle verifier prompt separates a pilot's strategic choice from a rules violation or missing mechanic (the gate failed #225 and #226 on "only when lethal"). **Owner step:** pull the harness checkout the gate runner uses, then run `python scripts/verify_oracle.py --selfcheck` once with Ollama up.
+- claude-harness #130 and #132, merged 2026-12-04: the Oracle verifier prompt separates a pilot's strategic choice from a rules violation or missing mechanic (the gate failed mtg-sim #225 and #226 on "only when lethal"), and the APL context now shrinks to fit the model's window (Solitude in the Jeskai Blink pilot sent 36,000 characters and got an empty answer every run, mtg-sim #221). **Owner step, blocks two things below:** pull the harness checkout the gate runner uses, then run `python scripts/verify_oracle.py --selfcheck` once with Ollama up.
+- mtg-sim #229, merged 2026-12-04 (closes #178): pilots no longer write cost discounts onto the mana pool; the engine's exception list is gone. Calibration mean gap 35.6 -> 35.1.
+- mtg-sim #230, merged 2026-12-04: the Oracle gate also verifies any changed pilot file that a match pilot imports from, so a thin delegate cannot carry its card logic past the gate.
+- **Waiting on the owner step:** mtg-sim branch `wip/solitude-cost` (the last free-cast site, Solitude hardcast, #221) and signed branch `fix/197-amulet-one-pilot` (Amulet Titan: the match pilot runs the goldfish pilot; cards resolved once; Pact paid for; #197). No PR is open for either because opening one starts the gate. Amulet's gate run covers two files and will take over an hour of GPU. After the pull: open the two PRs one at a time.
+- Amulet numbers on that branch: goldfish about 97% at turn 7.1 (it read 6.05 because engine handlers and the pilot both resolved its cards); against a passive opponent 199 of 200, kill turn 7.3 (was 11.3). Round robin n=60: 48% vs Boros Energy, 47% Eldrazi Tron, 67% Jeskai Blink, 90% Dimir Midrange. Flagged UNVALIDATED. Follow-up: mtg-sim #231 (move the pilot's card effects into the engine).
+- Closed 2026-12-04: mtg-sim #171 (hold a fetch), #132 (duplicate keys), #176 (Spellementals), #178.
+- Not started, and why: the 193 broken sideboard plans (mtg-sim #128). The engine already applies the part of a plan that is possible and reports the rest, so trimming the plans changes no result; writing real plans is deck strategy for 39 decks and each file runs the gate.
 - The gate is noisy: three of four pilot PRs needed their one re-run because the model answered differently on code the PR did not change. Each run is about 25 minutes of the owner's GPU for a multi-file PR.
 - Not started: the 193 broken sideboard plans, #196 (wrong targets), #197 (Amulet mana), #198 (hand-resolved removal), #178 (hand-set discounts), pilots using `hold_fetch`.
 
