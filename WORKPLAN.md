@@ -1,33 +1,31 @@
 # Zuxas repos: work plan
 
-Updated 2026-12-05 14:35 PST. One checklist for everything open across the five repos.
+Updated 2026-12-05 15:37 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-04 13:49 PT)
+## Status right now (updated 2026-12-05 15:40 PT)
 
-**Open PRs**
+**No open PRs across the repos.** Everything below the line that was in flight has merged.
 
-| PR | What | Waiting on |
-|---|---|---|
-| mtg-sim #142 | Amulet Pact auto-loss, 20 free casts, repeated dict keys | **Owner to merge.** Gate red three times with three different verdict sets, none in lines the PR changes. |
-| mtg-sim #154 | Oracle gate made relative (base vs PR, same model, same run) and scoped to the cards a diff touches. Replaces #153. | **Owner to merge**: it changes what the gate enforces. After it merges, updating #142's branch re-runs the gate (about 20 min of GPU). |
-| Zuxas #2 | Profile README: stale numbers corrected, bob and council listed | **Owner to merge** (your public profile) |
-| claude-harness #99 | Session start reads `WORKPLAN.md` and what is current instead of ~95k tokens of history (#77) | **Owner to merge** (changes the instructions every session starts from) |
-| (merged) mtg-meta-analyzer #89 | Standard crosswalk candidates report: `docs/reports/2026-11-30-standard-crosswalk-candidates.md` | Owner approved the four safe pairs; applied in mtg-meta-analyzer #91. Dimir Aggro / Midrange / Deceit still unmapped |
+**Gate is now trustworthy (2026-12-04/05).** The Oracle AI gate was noisy and ran off a stale local harness checkout; that is fixed. It now: checks out claude-harness at a **pinned SHA** and verifies against the **pull request's own engine** (mtg-sim #232, #240; `SIM_ROOT` in claude-harness #134); follows a match pilot into the pilot it **delegates to** (mtg-sim #230); separates a **strategic choice** from a rules violation or missing mechanic in the prompt (claude-harness #130); **fits** each card's context to the model window (claude-harness #132); re-checks a flagged card **three times** and reports FAIL only if it regresses every pass, a flip is **INCONCLUSIVE** which blocks for a human and never auto-passes (claude-harness #136 `--cards`, mtg-sim #237); and **omits engine handlers for a pilot's `RESOLVED_HERE` cards** (claude-harness #137). To take a newer verifier, bump the SHA in `ci.yml`.
 
-**Changed on the PC (uncommitted, in `E:\vscode ai project\harness`):** `agents/ollama_client.py` gained an optional `think` parameter; `scripts/verify_oracle.py` now asks for `num_ctx=12288`, `max_tokens=4096`, `timeout=300`. Undo with `git checkout -- agents/ollama_client.py scripts/verify_oracle.py`.
+**Landfall / Spellementals / discounts fidelity (2026-12-04, all merged).** Mono-Green Landfall sequences creatures before lands, plays every land the turn allows, and models Escape Tunnel's unblockable ability (mtg-sim #227); Selesnya's invented landfall effects are gone (#223); Izzet Spellementals casts its Elementals (#228); pilots no longer hand-set cost discounts, the engine owns them (#229, closes #178). Calibration mean gap 42.7 -> 35.1. Both Landfall decks and Spellementals stay **UNVALIDATED** in `mismodeled_matchups.py`.
 
-**In progress:** C1/C2 calibration (CPU on the PC for a scratch copy, no GPU).
+**Amulet Titan rebuilt (mtg-sim #241, merged 2026-12-05, closes #197).** One pilot (the match runner drives the goldfish pilot), cards resolve once (`resolved_by_pilot`), the Pact is paid for, fetches/Grazer/Titan/Scapeshift put lands in tapped, zone lists change in place. Goldfish ~97% at T7.0; vs a passive opponent 199/200 at T7.3 (was 11.3). Merged by the owner on the gate result (0 reproducible discrepancies over three runs; the red was INCONCLUSIVE noise from the file's ~23 standing simplifications, triaged in #239). Deck stays **UNVALIDATED**. Follow-up: #231 (move the pilot's resolution into the engine; the ramp-as-flex-mana approximation lives there).
 
-**Banned and Restricted, 2026-11-30:** Modern loses Basking Broodscale and Malevolent Rumble; Pioneer loses Wildgrowth Walker, Badgermole Cub, Academic Dispute, Monstrous Rage and gets Amalia back; Standard unchanged. Applied in mtg-sim #155. Nine deck files became illegal, including `amulet_titan_modern` (Malevolent Rumble). **Owner: Amulet Titan and the other three Modern lists need post-ban versions before any Modern number is trusted.**
+**Also merged this arc:** Solitude hardcast pays its cost (mtg-sim #233, the last of 20 free-cast sites, closes #221/#195); the earlier Waves 2-5 fixes (#11/#13/#14/#16/#17/#18/#19/#24/#25/#34/#54); mtg-meta-analyzer #91/#92; TeamResolve #39; Zuxas #2; claude-harness #99 and WORKPLAN PRs.
 
-**Every saved match-mode number is stale as of mtg-sim #160 (2026-11-30).** Artifacts and enchantments were attacking and blocking as 2/2s in the default engine; that is fixed. Izzet Prowess drops 5-6 points per matchup, Boros vs Affinity 74.8 -> 60.5. **Owner: re-run the gauntlets before using any number for deck choice.**
+**Carried rules (unchanged):** never write the live DB; never switch the PC's checkouts or re-enable scheduled tasks; mtg-meta-analyzer hot zones (schema, write paths, scrapers, MTGA log parser) get a PR with blast radius stated and left for owner review; mtg-sim engine/APL changes merge only when Claude and Tom both say MERGE (test/doc/data-only may bypass Tom); never merge past a red gate on my own (the owner merged #241 explicitly); `.env` off-limits; no private paths in public issues.
 
-**Merge rule on mtg-sim (issue #74): Claude and Tom both say MERGE.** I had been merging there without Tom today. He has now reviewed #160 after the fact (KEEP-WITH-CHANGES) and said MERGE on #166 and #168 after holding the first version of each. Test-only additions that weaken nothing may go without him; engine and APL changes may not.
+**Still open, not owner-blocked (gate now unblocks the pilot work):**
+- mtg-sim #231 - move the Amulet pilot's card effects into the engine (retire `resolved_by_pilot`).
+- mtg-sim C4/#157 - re-point the 11 archetypes running another deck's APL, most-played first (Modern Dimir Midrange, then `dimirexcruciator`).
+- mtg-sim S9/#136 - the 23 match pilots over a turn slower than their goldfish; Goryo's.
+- mtg-sim #134/C2 - Standard sim still above PT results; keep finding causes.
+- mtg-sim #239 - baseline the standing Amulet failures if the gate should go green.
+- mtg-sim #128 - real sideboard plans deck by deck (engine already applies the possible part).
 
-**Next up:** P1 remainder (Puzzles images), M1 remainder (trends, conversion).
-
-This block and the checkboxes below are updated after every merge.
+**Owner-only (unchanged):** post-ban Modern lists (C6b); move the scheduled mtg-meta-analyzer checkout to main + DB backup (#67); `modern-postban-arc` fate (#135); ML deps `pip install -r requirements-ml.txt` on the PC (P2); the `git rm --cached` in My-Website (T6); which `keep` in the Dimir pilot (S8).
 
 ## How to work this file
 
