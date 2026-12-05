@@ -176,3 +176,14 @@ def test_apl_context_is_untouched_when_it_already_fits(tmp_path):
     apl = tmp_path / "pilot.py"
     apl.write_text("a = 1\ncast(SOLITUDE)\nb = 2\n")
     assert v.fit_apl_context(str(apl), "Solitude") == v.grep_apl_context(str(apl), "Solitude")
+
+
+def test_sim_root_comes_from_the_environment(monkeypatch, tmp_path):
+    import importlib
+    monkeypatch.setenv("SIM_ROOT", str(tmp_path))
+    try:
+        assert importlib.reload(v).SIM_ROOT == str(tmp_path)
+    finally:
+        monkeypatch.delenv("SIM_ROOT")
+        importlib.reload(v)
+    assert v.SIM_ROOT.endswith("mtg-sim")
