@@ -384,10 +384,15 @@ def main():
     batch_mode = args[0] == "--batch"
     if batch_mode:
         if len(args) < 2:
-            print("Usage: verify_oracle.py --batch <apl_file>", file=sys.stderr)
+            print("Usage: verify_oracle.py --batch <apl_file> [--cards \"A,B\"]", file=sys.stderr)
             sys.exit(2)
         apl_path = os.path.abspath(args[1])
         card_names = extract_card_constants(apl_path)
+        # --cards "A,B": re-check only these (the gate confirms disputed cards
+        # without re-running the whole file). Names not in the file are ignored.
+        if "--cards" in args:
+            wanted = {c.strip() for c in args[args.index("--cards") + 1].split(",") if c.strip()}
+            card_names = [c for c in card_names if c in wanted]
         if not card_names:
             print(f"No card name constants found in {apl_path}")
             sys.exit(0)

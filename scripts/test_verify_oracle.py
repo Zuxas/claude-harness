@@ -1,3 +1,4 @@
+import sys
 """Regression: the oracle gate must fail CLOSED when the model is unreachable
 OR gives a cut-off / verdict-less answer -- never a silent PASS.
 
@@ -187,3 +188,26 @@ def test_sim_root_comes_from_the_environment(monkeypatch, tmp_path):
         monkeypatch.delenv("SIM_ROOT")
         importlib.reload(v)
     assert v.SIM_ROOT.endswith("mtg-sim")
+
+
+def test_batch_cards_filter_limits_which_cards_are_checked(monkeypatch, tmp_path):
+    """--cards restricts a --batch run to the named card constants, so the gate
+    can re-check just the disputed cards (mtg-sim gate repeatability)."""
+    apl = tmp_path / "pilot.py"
+    apl.write_text('AAA = "Lightning Bolt"\nBBB = "Giant Growth"\nCCC = "Dark Ritual"\n')
+    checked = []
+    def fake(prompt):
+        return "RESULT: PASS", "stop"
+    _gemma(monkeypatch, fake)
+    orig = v.verify_card
+    def spy(name, path, **kw):
+        checked.append(name); return v.PASS
+    monkeypatch.setattr(v, "verify_card", spy)
+    monkeypatch.setattr(v, "warm_up", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["verify_oracle.py", "--batch", str(apl),
+                                      "--cards", "Giant Growth, Dark Ritual"])
+    try:
+        v.main()
+    except SystemExit:
+        pass
+    assert checked == ["Giant Growth", "Dark Ritual"]
