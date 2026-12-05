@@ -211,3 +211,58 @@ def test_batch_cards_filter_limits_which_cards_are_checked(monkeypatch, tmp_path
     except SystemExit:
         pass
     assert checked == ["Giant Growth", "Dark Ritual"]
+
+
+# ---- a pilot's RESOLVED_HERE cards are judged against the APL, not a handler ----
+
+def _apl_with_resolved_here(tmp_path):
+    apl = tmp_path / "pilot.py"
+    apl.write_text(
+        'AMULET = "Amulet of Vigor"\n'
+        'GRAZER = "Arboreal Grazer"\n'
+        'OTHER = "Lightning Bolt"\n'
+        'RESOLVED_HERE = frozenset({AMULET, GRAZER})\n'
+        '    # cast(AMULET); cast(GRAZER); cast(OTHER)\n'
+    )
+    return apl
+
+
+def test_resolved_here_cards_resolves_constants_to_card_names(tmp_path):
+    apl = _apl_with_resolved_here(tmp_path)
+    assert v.resolved_here_cards(str(apl)) == {"Amulet of Vigor", "Arboreal Grazer"}
+
+
+def test_resolved_here_handles_literals_and_missing_and_bad_syntax(tmp_path):
+    lit = tmp_path / "a.py"
+    lit.write_text('RESOLVED_HERE = {"Amulet of Vigor"}\n')
+    assert v.resolved_here_cards(str(lit)) == {"Amulet of Vigor"}
+    none = tmp_path / "b.py"
+    none.write_text('X = 1\n')
+    assert v.resolved_here_cards(str(none)) == set()
+    bad = tmp_path / "c.py"
+    bad.write_text('def (\n')
+    assert v.resolved_here_cards(str(bad)) == set()
+
+
+def test_prompt_omits_handler_for_a_pilot_owned_card(tmp_path, monkeypatch):
+    apl = _apl_with_resolved_here(tmp_path)
+    seen = {}
+    _gemma(monkeypatch, lambda prompt: (seen.setdefault("p", prompt), ("RESULT: PASS", "stop"))[1])
+    monkeypatch.setattr(v, "get_oracle_text", lambda n: "Whenever a permanent you control enters tapped, untap it.")
+    monkeypatch.setattr(v, "fit_apl_context", lambda path, card, **k: "  cast(AMULET)")
+    # a handler exists, but it must NOT appear for a RESOLVED_HERE card
+    monkeypatch.setattr(v, "grep_handler_context", lambda *a, **k: "def _amulet(): gs.mana_pool.flex += 1")
+    v.verify_card("Amulet of Vigor", str(apl), verbose=False)
+    assert "RESOLVED_HERE" in seen["p"] and "resolves this card ITSELF" in seen["p"]
+    assert "gs.mana_pool.flex" not in seen["p"]
+
+
+def test_prompt_keeps_handler_for_a_normal_card(tmp_path, monkeypatch):
+    apl = _apl_with_resolved_here(tmp_path)
+    seen = {}
+    _gemma(monkeypatch, lambda prompt: (seen.setdefault("p", prompt), ("RESULT: PASS", "stop"))[1])
+    monkeypatch.setattr(v, "get_oracle_text", lambda n: "Deal 3 damage.")
+    monkeypatch.setattr(v, "fit_apl_context", lambda path, card, **k: "  cast(OTHER)")
+    monkeypatch.setattr(v, "grep_handler_context", lambda *a, **k: "def _bolt(): deal(3)")
+    v.verify_card("Lightning Bolt", str(apl), verbose=False)
+    assert "def _bolt(): deal(3)" in seen["p"] and "resolves this card ITSELF" not in seen["p"]
