@@ -1,6 +1,6 @@
 # Zuxas repos: work plan
 
-Updated 2026-12-05 15:37 PST. One checklist for everything open across the five repos.
+Updated 2026-12-05 16:00 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
 ## Status right now (updated 2026-12-05 15:40 PT)
@@ -18,7 +18,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 **Carried rules (unchanged):** never write the live DB; never switch the PC's checkouts or re-enable scheduled tasks; mtg-meta-analyzer hot zones (schema, write paths, scrapers, MTGA log parser) get a PR with blast radius stated and left for owner review; mtg-sim engine/APL changes merge only when Claude and Tom both say MERGE (test/doc/data-only may bypass Tom); never merge past a red gate on my own (the owner merged #241 explicitly); `.env` off-limits; no private paths in public issues.
 
 **Still open, not owner-blocked (gate now unblocks the pilot work):**
-- mtg-sim #231 - move the Amulet pilot's card effects into the engine (retire `resolved_by_pilot`).
+- mtg-sim #231 - move the Amulet pilot's card effects into the engine (retire `resolved_by_pilot`). **First slice merged (#242):** the engine's Primeval Titan and Scapeshift put real lands onto the battlefield tapped (Amulet-aware), not `flex += N`. Next (Tom's order): expose land-target selection to the pilot while the engine keeps land movement/mana/triggers, so Titan/Scapeshift can leave the pilot's `RESOLVED_HERE` without losing combo intelligence (that slice touches `apl/amulet_titan.py`, so it runs the gate ~1hr). Tracked too: multiple-Amulet stacking, Scapeshift's no-Amulet heuristic, Titan's attack trigger.
 - mtg-sim C4/#157 - re-point the 11 archetypes running another deck's APL, most-played first (Modern Dimir Midrange, then `dimirexcruciator`).
 - mtg-sim S9/#136 - the 23 match pilots over a turn slower than their goldfish; Goryo's.
 - mtg-sim #134/C2 - Standard sim still above PT results; keep finding causes.
