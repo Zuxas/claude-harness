@@ -84,7 +84,7 @@ function Write-Color {
 # ---------------------------------------------------------------------------
 
 function Check-LoadBearingWIP {
-    Write-Color "[1/9] Load-bearing WIP detection..." "Cyan"
+    Write-Color "[1/10] Load-bearing WIP detection..." "Cyan"
 
     if (-not (Test-Path $mtgSimRoot)) {
         Add-Finding "WARN" "load-bearing-wip" "mtg-sim repo not found at $mtgSimRoot"
@@ -151,7 +151,7 @@ function Check-LoadBearingWIP {
 # ---------------------------------------------------------------------------
 
 function Check-RegistryConsistency {
-    Write-Color "[2/9] APL registry consistency..." "Cyan"
+    Write-Color "[2/10] APL registry consistency..." "Cyan"
 
     if (-not (Test-Path $mtgSimRoot)) {
         Add-Finding "WARN" "registry-consistency" "mtg-sim repo not found"
@@ -195,7 +195,7 @@ function Check-RegistryConsistency {
 # ---------------------------------------------------------------------------
 
 function Check-StaleArchitecture {
-    Write-Color "[3/9] Stale ARCHITECTURE.md detection..." "Cyan"
+    Write-Color "[3/10] Stale ARCHITECTURE.md detection..." "Cyan"
 
     if (-not (Test-Path $archMd)) {
         Add-Finding "WARN" "stale-architecture" "ARCHITECTURE.md not found at $archMd"
@@ -262,7 +262,7 @@ function Check-StaleArchitecture {
 # ---------------------------------------------------------------------------
 
 function Check-StaleFindings {
-    Write-Color "[4/9] Stale findings docs..." "Cyan"
+    Write-Color "[4/10] Stale findings docs..." "Cyan"
 
     if (-not (Test-Path $knowledgeTech)) {
         Add-Finding "WARN" "stale-findings" "$knowledgeTech not found"
@@ -314,7 +314,7 @@ function Check-StaleFindings {
 # ---------------------------------------------------------------------------
 
 function Check-SpecStatusDrift {
-    Write-Color "[5/9] Spec status drift..." "Cyan"
+    Write-Color "[5/10] Spec status drift..." "Cyan"
 
     if (-not (Test-Path $specsDir)) {
         Write-Color "       SKIP -- $specsDir not present yet" "Yellow"
@@ -364,7 +364,7 @@ function Check-SpecStatusDrift {
 # ---------------------------------------------------------------------------
 
 function Check-Imperfections {
-    Write-Color "[6/9] Imperfections registry health..." "Cyan"
+    Write-Color "[6/10] Imperfections registry health..." "Cyan"
 
     $imperfPath = "$harnessRoot\IMPERFECTIONS.md"
     if (-not (Test-Path $imperfPath)) {
@@ -394,7 +394,7 @@ function Check-Imperfections {
 # ---------------------------------------------------------------------------
 
 function Check-CacheKeys {
-    Write-Color "[7/9] Cache-key heuristic audit..." "Cyan"
+    Write-Color "[7/10] Cache-key heuristic audit..." "Cyan"
 
     if (-not (Test-Path $mtgSimRoot)) {
         Add-Finding "INFO" "cache-keys" "mtg-sim repo not found, skipping"
@@ -439,7 +439,7 @@ function Check-CacheKeys {
 }
 
 function Check-RMWPattern {
-    Write-Color "[8/9] RMW-pattern heuristic audit..." "Cyan"
+    Write-Color "[8/10] RMW-pattern heuristic audit..." "Cyan"
 
     if (-not (Test-Path $mtgSimRoot)) {
         Add-Finding "INFO" "rmw-pattern" "mtg-sim repo not found, skipping"
@@ -485,7 +485,7 @@ function Check-RMWPattern {
 }
 
 function Check-SpecReferences {
-    Write-Color "[9/9] Spec reference validation..." "Cyan"
+    Write-Color "[9/10] Spec reference validation..." "Cyan"
 
     $lintScript = "$harnessRoot\scripts\lint-spec-references.py"
     if (-not (Test-Path $lintScript)) {
@@ -515,6 +515,25 @@ function Check-SpecReferences {
     } catch {
         Add-Finding "ERROR" "spec-references" "lint-spec-references.py output not parseable: $lintOutput"
         Write-Color "       ERROR -- lint output unparseable" "Red"
+    }
+}
+
+function Check-BackupAge {
+    # #76: the weekly data-moat backup failed silently for two months.
+    Write-Color "[10/10] Data-moat backup age..." "Cyan"
+    $out = & python "$PSScriptRoot\check_backup_age.py" --json 2>&1
+    try {
+        $parsed = $out | ConvertFrom-Json
+        if ($parsed.ok) {
+            Write-Color "       OK -- $($parsed.message)" "Green"
+        } else {
+            Add-Finding "ERROR" "backup-age" $parsed.message `
+                "Run scripts\backup-data-moat.ps1; re-register with register-harness-tasks.ps1 -Only Zuxas-DataMoat-Backup"
+            Write-Color "       ERROR -- $($parsed.message)" "Red"
+        }
+    } catch {
+        Add-Finding "ERROR" "backup-age" "check_backup_age.py output not parseable: $out"
+        Write-Color "       ERROR -- output unparseable" "Red"
     }
 }
 
@@ -619,6 +638,7 @@ Check-Imperfections
 Check-CacheKeys
 Check-RMWPattern
 Check-SpecReferences
+Check-BackupAge
 
 Write-Color ""
 Write-Color "=== SUMMARY ===" "Cyan"

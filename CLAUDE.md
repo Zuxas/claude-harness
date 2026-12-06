@@ -286,6 +286,9 @@ Updated 2026-04-27 v1.3: snapshot + drift PR moved to early morning so handoff s
 | 17:00 | MTG-Meta-Analyzer-Daily | meta-analyzer scraper |
 | 17:30 | Zuxas-Harness-Nightly-Modern | Modern nightly retune + gauntlet |
 | 18:30 | Zuxas-Harness-Nightly-Standard | Standard nightly retune + gauntlet |
+| Sun 05:30 | Zuxas-DataMoat-Backup | Zip DBs, MEMORY.md, gitignored knowledge, Team Resolve to another disk (`backup-data-moat.ps1`) |
+
+> **As of 2026-12-06 every task above is Disabled on the PC (#76).** Re-enable deliberately: `register-harness-tasks.ps1 -Only <name>` (as Administrator). The backup first; the nightly only after #75. `drift-detect.ps1` check 10 errors when the newest backup is over 8 days old.
 
 Tasks have `-WakeToRun` enabled — Windows wakes the PC from sleep to run the 04:30 / 04:50 / 17:30 / 18:30 slots. If PC is fully off, the on-login backstop catches up.
 
