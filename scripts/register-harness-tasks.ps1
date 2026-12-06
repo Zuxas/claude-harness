@@ -165,7 +165,7 @@ if ($okCount -eq $Tasks.Count) {
     Write-Host "  Sun midnight   -> Scryfall refresh" -ForegroundColor White
     Write-Host ""
     Write-Host "FLOW: scraper 5PM -> nightly 5:30PM -> [overnight] -> snapshot 4:30AM -> Gemma 4:50AM" -ForegroundColor Yellow
-    Write-Host "      morning session reads latest-snapshot.md AND inbox/drift-pr--<date>.md" -ForegroundColor Yellow
+    Write-Host "      sessions read latest-snapshot.md / inbox/drift-pr--<date>.md only if under 48h old" -ForegroundColor Yellow
     Write-Host ""
     Write-Host "NOTE: -WakeToRun is enabled -- if PC is asleep at 4:30/4:50, it will wake to" -ForegroundColor Gray
     Write-Host "      run the task. If PC is fully off, the on-login backstop catches up." -ForegroundColor Gray

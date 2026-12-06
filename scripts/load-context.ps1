@@ -46,12 +46,8 @@ foreach ($dir in $dirs) {
     }
 }
 
-# Always load MEMORY.md
-$memoryPath = "$harnessRoot\MEMORY.md"
-if (Test-Path $memoryPath) {
-    Write-Host "--- MEMORY.md (session state) ---" -ForegroundColor Magenta
-    Get-Content $memoryPath
-    Write-Host ""
-}
+# MEMORY.md is not printed (#77). It is a ~180 KB history log whose top block
+# is stale; current state is WORKPLAN.md. Search it for what the task touches.
+Write-Host "MEMORY.md / IMPERFECTIONS.md: search them, do not load (see CLAUDE.md step 3)" -ForegroundColor Magenta
 
 Write-Host "=== CONTEXT LOADED ===" -ForegroundColor Cyan

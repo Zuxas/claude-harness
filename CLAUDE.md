@@ -1,6 +1,6 @@
 # CLAUDE.md — Harness root instructions
 
-**Version:** 1.4 (2026-04-28)
+**Version:** 1.7 (2026-12-06)
 **Purpose:** Mandatory instructions and protocols for Claude (and Claude Code) when operating in this harness. This file is read at session start.
 
 ---
@@ -15,53 +15,11 @@ Before doing work in this harness, Claude:
 
 2. **Reads `state/latest-snapshot.md` and the newest `inbox/drift-pr--<date>.md` only if they are dated within 48 hours.** Otherwise reports "snapshot stale (<date>)" in one line and moves on. Do not regenerate them at session start; the tasks that write them are the owner's to re-enable (#76).
 
-3. **Does not read `MEMORY.md` or `IMPERFECTIONS.md` in full.** Reads the first 100 lines of `MEMORY.md` (current state and active tasks). Searches `IMPERFECTIONS.md` and the rest of `MEMORY.md` for the files, cards or decks the task touches before starting on them, so a known issue is not rediscovered.
+3. **Searches `MEMORY.md` and `IMPERFECTIONS.md` for the task's subjects; does not preload either.** Both are history logs (about 44k and 50k tokens). Current state lives in `WORKPLAN.md`, not at the top of `MEMORY.md`: its header and "Active Tasks" block were last updated 2026-10-01. Before touching a file, card or deck, search both for its name and open only the matching entries, so a known issue is not rediscovered. Context cost then tracks the hits, not the file size, so the logs do not need splitting.
 
 4. **Checks `specs/_index.md`** for anything EXECUTING that the task would collide with.
 
 5. **Asks about priority only when there is no instruction.** If the owner has said what to work on, start. If the session opens with no task, show the "Next up" items from `WORKPLAN.md` and ask which one. The daily execution chain (`plan-<date>-execution-chain.md`) has not been written since 2026-05-16; read one only if it is dated today or yesterday.
-
----
-
-## DAILY RHYTHM (added 2026-04-28 v1.4)
-
-> **Not in use as of 2026-11-30.** No chain has been written since 2026-05-16 and the 04:30 / 04:50 tasks are disabled (#76). Work is run from `WORKPLAN.md`. Kept for reference; delete or revive.
-
-Each weekday is a ~9-hour "scripted" day. The structure:
-
-**Previous evening (end-of-day):**
-- Claude (claude.ai) authors `harness/plan-<tomorrow's-date>-execution-chain.md` with:
-  - Specs scoped to fill ~7-9 hours of execution + ~1 hour stop-and-discuss
-  - Three sequencing options (full day / focused / conservative) so morning user has choices
-  - Section 0 mandatory inbox + snapshot + priority-check
-  - Coverage of all relevant OPEN imperfections at session end
-  - Sub-project alignment noted explicitly so morning pivot check is informed
-
-**Overnight (04:30 / 04:50):**
-- Snapshot regenerates (04:30)
-- Gemma drift PR drops in inbox (04:50)
-- Both reflect latest state for morning handoff
-
-**Morning (user starts work):**
-- Claude/Claude Code runs SESSION START PROTOCOL steps 1-5 (read snapshot, inbox, memory, IMPERFECTIONS, open specs)
-- Claude/Claude Code runs step 6 (DAILY RHYTHM CHECK): show chain, ask pivot question, wait for response
-- Proceed per user response
-
-**During the day:**
-- Stop-and-report between sections per established Rule 7 (standing-by-with-options is the default)
-- Methodology lessons compound per Rule 9
-- IMPERFECTIONS get opened/closed as work surfaces or resolves
-
-**End of day:**
-- Authoring tomorrow's chain on disk
-- Memory updates
-- Drift-detect clean
-
-This is a sustainable cadence, not a single-day push. Each weekday looks structurally similar regardless of which sub-project is active. The user might be focused on mtg-sim Monday, mtg-meta-analyzer Tuesday, harness Wednesday, website Thursday — the rhythm is the same; the sub-project is the variable.
-
-The 9-hour scope is a target ceiling, not a floor. Some days will be shorter (option B or option C from the chain); that's fine. The chain authors enough specs that ~9 hours is achievable if the user has the focus available.
-
-**Sub-project menu lives in** `harness/SUBPROJECTS.md` **and is the canonical pivot list.** User edits that file directly to add/remove sub-projects as the workspace evolves. Claude reads it during session start so morning pivot prompts offer real, current options.
 
 ---
 
@@ -206,15 +164,14 @@ When authoring new specs, the spec's "Pre-flight reads" list MUST include `spec-
 ## CONVENTIONS
 
 - **Specs go in** `harness/specs/YYYY-MM-DD-<topic>.md` with frontmatter (title, status, created, updated, project, estimated_time, related_findings, related_commits, supersedes, superseded_by).
-- **Daily execution chains go in** `harness/plan-<date>-execution-chain.md` authored end-of-previous-day. (Added 2026-04-28 v1.4.)
 - **Findings docs go in** `harness/knowledge/tech/` as `<topic>-YYYY-MM-DD.md` for new architectural discoveries that compound into durable knowledge.
 - **Imperfections go in** `harness/IMPERFECTIONS.md` as numbered/named entries.
 - **Quality grades go in** `harness/knowledge/tech/mtg-sim-quality-grades.md` updated when a commit materially affects a graded domain.
 - **Methodology lessons go in** `harness/knowledge/tech/spec-authoring-lessons.md` compounded from spec amendments per Rule 9.
-- **Sub-project menu goes in** `harness/SUBPROJECTS.md` — canonical pivot list for morning DAILY RHYTHM CHECK. User edits to add/remove. (Added 2026-04-28 v1.4.)
-- **Session state lives in** `harness/state/latest-snapshot.md` (rolling) plus `harness/state/snapshots/snapshot-YYYY-MM-DD-HHMM.md` (timestamped history). Generated by `session-snapshot.ps1` at 04:30 daily.
+- **Sub-project menu goes in** `harness/SUBPROJECTS.md` — list of sub-projects. User edits to add/remove. (Added 2026-04-28 v1.4.)
+- **Session state lives in** `harness/state/latest-snapshot.md` (rolling) plus `harness/state/snapshots/snapshot-YYYY-MM-DD-HHMM.md` (timestamped history). Written by `session-snapshot.ps1` (04:30 task, disabled, last output 2026-11-03, #76); read only when under 48 hours old.
 - **Drift findings live in** `harness/knowledge/tech/drift-YYYY-MM-DD.md` when run with `-RouteFindings`.
-- **Gemma drift PRs live in** `harness/inbox/drift-pr--YYYY-MM-DD.md` generated by `gemma-drift-pr.ps1` at 04:50 daily.
+- **Gemma drift PRs live in** `harness/inbox/drift-pr--YYYY-MM-DD.md` written by `gemma-drift-pr.ps1` (04:50 task, disabled, #76); read only when under 48 hours old.
 - `harness/CLAUDE.md` **and** `harness/MEMORY.md` **are open in Obsidian during sessions.** Obsidian's auto-formatter has been observed to destroy content during incremental edits. ALWAYS use full-content `write_file` on these files, never `edit_block`.
 
 ---
@@ -230,7 +187,7 @@ harness/
   SUBPROJECTS.md           <- canonical sub-project menu (added 2026-04-28 v1.4)
   HARNESS_STATUS.md        <- system overview + 5-layer roadmap
   plan-<date>.md           <- end-of-day plan documents
-  plan-<date>-execution-chain.md  <- daily execution chains (added 2026-04-28 v1.4 as standing pattern)
+  plan-<date>-execution-chain.md  <- old daily execution chains (none since 2026-05-16)
   knowledge/
     _index.md              <- master block index
     mtg/                   <- MTG-sim, deck tuning, calibration
@@ -277,12 +234,12 @@ harness/
 
 ## SCHEDULED TASKS (Windows Task Scheduler)
 
-Updated 2026-04-27 v1.3: snapshot + drift PR moved to early morning so handoff state is fresh when user starts the day. Nightly harness stays in the evening because it depends on the 5pm meta-analyzer scraper.
+The 04:30 and 04:50 tasks are disabled; their last output is dated 2026-11-03 (#76); re-enabling them is the owner's call. Session start reads their output only when it is under 48 hours old (SESSION START PROTOCOL step 2).
 
 | Time | Task | Purpose |
 |---|---|---|
-| 04:30 | Zuxas-Harness-SessionSnapshot | Snapshot + drift detect + lint + drift route |
-| 04:50 | Zuxas-Harness-DriftPR | Gemma reads overnight state, generates drift PR |
+| 04:30 | Zuxas-Harness-SessionSnapshot | Snapshot + drift detect + lint + drift route (disabled, #76) |
+| 04:50 | Zuxas-Harness-DriftPR | Gemma reads overnight state, generates drift PR (disabled, #76) |
 | 17:00 | MTG-Meta-Analyzer-Daily | meta-analyzer scraper |
 | 17:30 | Zuxas-Harness-Nightly-Modern | Modern nightly retune + gauntlet |
 | 18:30 | Zuxas-Harness-Nightly-Standard | Standard nightly retune + gauntlet |
@@ -300,14 +257,12 @@ Daily flow:
 
        --- overnight ---
 
-04:30  Zuxas-Harness-SessionSnapshot
-04:50  Zuxas-Harness-DriftPR
+04:30  Zuxas-Harness-SessionSnapshot   (disabled, #76)
+04:50  Zuxas-Harness-DriftPR           (disabled, #76)
 
-       --- user wakes up, sits down to work ---
+       --- session start ---
 
-       reads latest-snapshot.md AND inbox/drift-pr--<today>.md
-       runs DAILY RHYTHM CHECK (chain priority + sub-project pivot)
-       proceeds per user response
+       SESSION START PROTOCOL: WORKPLAN.md, then snapshot / drift PR only if under 48h old
 ```
 
 ---
@@ -322,3 +277,4 @@ Daily flow:
 - 2026-04-30: v1.5 — Added DECK ANALYSIS PROTOCOL section (Karn context loading pattern from mtg-agents.com research). Rationale: structured context block before deck analysis questions produces qualitatively better output, equivalent to tool-access accuracy gains from external evaluation paper.
 - 2026-04-28: v1.4 — Added DAILY RHYTHM CHECK (SESSION START PROTOCOL step 6). Added DAILY RHYTHM section explaining the 9-hour scripted weekday convention. Added `harness/SUBPROJECTS.md` as canonical sub-project menu for morning pivot prompts. Added `harness/plan-<date>-execution-chain.md` as standing daily-chain convention. Updated CONVENTIONS + DIRECTORY STRUCTURE + scheduled-tasks daily-flow diagram accordingly. Rationale: each weekday should look structurally similar regardless of sub-project focus; morning pivot check is non-invasive but ensures yesterday's priorities still match today's reality.
 - 2026-11-30: v1.6 — SESSION START PROTOCOL rewritten (#77): `WORKPLAN.md` first, snapshot and drift PR only when under 48 hours old, `MEMORY.md` / `IMPERFECTIONS.md` searched instead of read in full, priority question only when no task was given. DAILY RHYTHM marked not in use.
+- 2026-12-06: v1.7 — (#77) DAILY RHYTHM section deleted; step 3 is search-only, because the top of `MEMORY.md` has not been updated since 2026-10-01 and `WORKPLAN.md` holds current state. CONVENTIONS, directory tree and scheduled-tasks flow no longer say the snapshot, drift PR and daily chain are produced every day. `scripts/load-context.ps1` no longer prints `MEMORY.md`.
