@@ -164,16 +164,18 @@ def _load_apl(deck_name: str):
     apl_dir = SIM_ROOT / "apl"
     safe_name = deck_name.lower().replace(" ", "_").replace("-", "_")
     
-    # Direct file match
+    # Direct file match, then fuzzy. Never a pre-#39 *_opt_* / *_grind_* output
+    # left in apl/: that is unreviewed model code, imported here in-process.
+    from apl_sandbox import is_generated_winner
     apl_file = apl_dir / f"{safe_name}.py"
-    if not apl_file.exists():
-        # Fuzzy match
-        for f in apl_dir.glob("*.py"):
-            if safe_name in f.stem.lower():
+    if not apl_file.exists() or is_generated_winner(apl_file):
+        apl_file = None
+        for f in sorted(apl_dir.glob("*.py")):
+            if safe_name in f.stem.lower() and not is_generated_winner(f):
                 apl_file = f
                 break
-    
-    if not apl_file.exists():
+
+    if apl_file is None:
         return None
     
     try:

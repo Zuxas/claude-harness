@@ -16,7 +16,8 @@ from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
-from apl_sandbox import reject_new_violations  # noqa: E402
+from apl_sandbox import (reject_new_violations, paired_runs_subprocess,  # noqa: E402
+                         write_temp_apl, is_generated_winner)
 SIM_ROOT = sim_root()
 HARNESS_ROOT = harness_root()
 RULES_FILE = HARNESS_ROOT / "knowledge" / "rules" / "mtg-rules-engine.md"
@@ -131,7 +132,7 @@ def _call_gemini(prompt, max_tokens=4096):
 
 
 # ---------------------------------------------------------------------------
-# Sim — with logs (baseline) and fast parallel (testing)
+# Sim — with logs (baseline). Patched candidates run out of process (#39).
 # ---------------------------------------------------------------------------
 
 def run_sim_with_logs(apl, deck, n=200):
@@ -161,29 +162,6 @@ def run_sim_with_logs(apl, deck, n=200):
         "win_rate": results.win_rate(),
         "dist": results.kill_turn_distribution(),
         "games": games, "time": round(elapsed, 1),
-    }
-
-
-def run_sim_fast(apl, deck, n=200):
-    """Parallel sim for quick testing — no game logs, uses all CPU cores."""
-    try:
-        from engine.runner import run_simulation_parallel
-        start = time.time()
-        results = run_simulation_parallel(apl, deck, n=n, on_play=True)
-        elapsed = time.time() - start
-    except Exception:
-        # Fallback to single-threaded
-        from engine.runner import run_simulation
-        start = time.time()
-        results = run_simulation(apl, deck, n=n, on_play=True)
-        elapsed = time.time() - start
-    
-    return {
-        "avg_kill": results.avg_kill_turn(),
-        "fastest": min(results.kill_turns) if results.kill_turns else 99,
-        "win_rate": results.win_rate(),
-        "dist": results.kill_turn_distribution(),
-        "games": [], "time": round(elapsed, 1),
     }
 
 
@@ -341,19 +319,20 @@ def load_apl_from_file(path):
     spec = importlib.util.spec_from_file_location("temp_apl", str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    for name in dir(module):
-        obj = getattr(module, name)
-        if isinstance(obj, type) and name.endswith("APL") and name != "BaseAPL":
-            return obj()
-    return None
+    # Same chooser as the paired child, so baseline and candidate score the
+    # same class (#39 review: alphabetical pick could grab an imported APL).
+    from _apl_smoke_runner import _find_apl_class
+    cls, _ = _find_apl_class(module)
+    return cls() if cls else None
 
 def find_files(deck_name):
     apl_dir = SIM_ROOT / "apl"
     deck_dir = SIM_ROOT / "decks"
     safe = deck_name.lower().replace(" ", "_").replace("-", "_")
     apl_file = deck_file = None
-    for f in apl_dir.glob("*.py"):
-        if safe in f.stem.lower():
+    for f in sorted(apl_dir.glob("*.py")):
+        # Skip pre-#39 *_opt_* / *_grind_* outputs left in apl/: unreviewed model code.
+        if safe in f.stem.lower() and not is_generated_winner(f):
             apl_file = f; break
     for f in deck_dir.glob("*.txt"):
         if safe in f.stem.lower():
@@ -515,8 +494,8 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
             continue
         
         # The rewrite is model output: it must not add an import or an
-        # eval/exec/open that the APL did not already have (#73).
-        # ponytail: still loaded in-process below; see apl_optimizer.
+        # eval/exec/open that the APL did not already have (#73). It is then
+        # only ever run out of process (#39), never imported here.
         try:
             reject_new_violations(current_source, patched)
         except (ValueError, SyntaxError) as e:
@@ -525,32 +504,23 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
             tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
             continue
 
-        # Write temp file, load, test
-        temp_dir = HARNESS_ROOT / "agents" / "temp"
-        temp_dir.mkdir(exist_ok=True)
-        temp_file = temp_dir / f"grind_{iteration}.py"
-        temp_file.write_text(patched, encoding="utf-8")
-        
+        # Write temp file, run it out of process (#39). A load failure, crash
+        # or timeout all raise RuntimeError here.
+        temp_file = write_temp_apl(patched, HARNESS_ROOT / "agents" / "temp",
+                                   f"grind_{iteration}_")
+
         try:
-            patched_apl = load_apl_from_file(temp_file)
-            if not patched_apl:
-                log(f"  FAIL: No APL class in patched file")
-                prior_log += f"  Iter{iteration}: FAIL (no class)\n"
-                tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-                temp_file.unlink(missing_ok=True); continue
-        except Exception as e:
-            log(f"  FAIL: {str(e)[:80]}")
-            prior_log += f"  Iter{iteration}: SYNTAX ({str(e)[:40]})\n"
-            tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-            temp_file.unlink(missing_ok=True); continue
-        
-        try:
-            result = run_sim_fast(patched_apl, mainboard, n_games)
-        except Exception as e:
-            log(f"  CRASH: {str(e)[:80]}")
+            kills, wr, _ = paired_runs_subprocess(SIM_ROOT, temp_file, deck_file,
+                                                  [iteration], n_games)
+            if kills[0] is None:  # zero wins: no kill turn, never "faster"
+                raise RuntimeError("patched APL won no games")
+            result = {"avg_kill": kills[0], "win_rate": wr, "games": []}
+        except RuntimeError as e:
+            # One line: child stderr must not start a forged GRIND_CANDIDATE line.
+            log(f"  CRASH: {' '.join(str(e).split())[:80]}")
             prior_log += f"  Iter{iteration}: CRASH ({str(e)[:40]})\n"
             tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-            temp_file.unlink(missing_ok=True); continue
+            continue
         finally:
             temp_file.unlink(missing_ok=True)
         
@@ -596,10 +566,15 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
     
     # Save improved APL
     if current_source != original_source:
-        save_path = apl_file.parent / f"{apl_file.stem}_grind_{TODAY}.py"
-        save_path.write_text(current_source, encoding="utf-8")
+        # apl_candidates/, not apl/: unreviewed model output in apl/ would be
+        # matched and imported in-process by the fuzzy apl/*.py lookups (#39).
+        # Unique name, so a concurrent same-day run can't overwrite this winner.
+        save_path = write_temp_apl(current_source, SIM_ROOT / "apl_candidates",
+                                   f"{apl_file.stem}_grind_{TODAY}_")
         log(f"\n  Saved: {save_path}")
-        log(f"  To apply: copy {save_path.name} -> {apl_file.name}")
+        log(f"  To apply: review, then copy {save_path.name} -> apl/{apl_file.name}")
+        # Machine-readable: grind-all.ps1 reports exactly this path (#39).
+        print(f"GRIND_CANDIDATE: {save_path}", flush=True)
     
     # Write report
     safe = deck_name.lower().replace(" ", "-")

@@ -98,16 +98,22 @@ while ($keepGoing) {
         $argsList = @($name, "--target", $target, "--max-iterations", $MaxIter, "--games", $Games, "--model", $Model)
         if ($timed) { $argsList += @("--duration", $deckBudget) }  # minutes, not wall-clock --until
 
-        python $Script @argsList
-        
-        # Auto-apply improvements
-        $safe = $name.ToLower().Replace(" ", "_")
-        $today = Get-Date -Format "yyyy-MM-dd"
-        $grindFile = Get-ChildItem "$SimRoot\apl" -Filter "${safe}_grind_${today}*" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-        if ($grindFile) {
-            Copy-Item $grindFile.FullName "$SimRoot\apl\${safe}.py" -Force
-            Write-Host "  APPLIED: $($grindFile.Name)"
-            $totalImproved++
+        $grindOut = @()
+        python $Script @argsList | Tee-Object -Variable grindOut | Out-Host
+        $grindExit = $LASTEXITCODE
+
+        # Report, never apply (#39): the grinder's winner is unreviewed model code
+        # in apl_candidates\. Copying it into apl\ would promote it to the tree
+        # every later run imports in-process. A human reviews and copies it.
+        # Only the path THIS grinder call printed counts, and only if it exited 0;
+        # never infer it from a directory scan (older or concurrent runs' files).
+        $line = @($grindOut) | Where-Object { "$_".StartsWith("GRIND_CANDIDATE: ") } | Select-Object -Last 1
+        if ($grindExit -eq 0 -and $line) {
+            $grindFile = "$line".Substring("GRIND_CANDIDATE: ".Length).Trim()
+            if (Test-Path -LiteralPath $grindFile) {
+                Write-Host "  CANDIDATE (review before copying into apl\): $grindFile"
+                $totalImproved++
+            }
         }
     }
     
@@ -119,6 +125,6 @@ $TotalMin = [math]::Round(((Get-Date) - $StartTime).TotalMinutes, 1)
 Write-Host ""
 Write-Host "============================================"
 Write-Host "  GRIND ALL COMPLETE"
-Write-Host "  Rounds: $round | Improved: $totalImproved"  
+Write-Host "  Rounds: $round | Candidates for review: $totalImproved"
 Write-Host "  Total time: $TotalMin minutes"
 Write-Host "============================================"

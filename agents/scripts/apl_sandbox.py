@@ -15,9 +15,12 @@ specs/2026-11-28-generated-code-containment.md.
 """
 import ast as _ast
 import json
+import math
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Generated APLs are pure decision logic over the engine's own objects. They may
@@ -130,14 +133,17 @@ def run_apl_subprocess(sim_root, module, deck_path, n, seed,
     return the runner's verdict dict. NEVER imports the model code in-process.
 
     `python -I` (cwd + script dir off sys.path) + a scrubbed env (no secrets) +
-    a timeout. mode is "goldfish" (lethal-rate + avg kill turn) or "match" (WR
-    vs GenericMatchAPL). Fails closed: a timeout, a crash, or unparseable output
+    a timeout. mode is "goldfish" (lethal-rate + avg kill turn), "match" (WR
+    vs GenericMatchAPL) or "paired" (seed is a list; per-seed kills + WRs).
+    `module` may be a dotted name or a path to a .py file. Fails closed: a timeout, a crash, or unparseable output
     returns a dict whose status is not "ran" (never raises for those), so a
     caller that only ships on status == "ran" cannot be fooled into treating a
     failed sandbox as a pass."""
     try:
         # Interpreter resolution is inside the try so a bad MTG_SMOKE_PYTHON
         # override fails closed (non-"ran" status) rather than raising.
+        if isinstance(seed, (list, tuple)):  # "paired" mode takes a seed list
+            seed = ",".join(str(int(s)) for s in seed)
         cmd = [_smoke_python(sim_root), "-I", str(SMOKE_RUNNER), str(sim_root),
                str(module), str(deck_path), str(n), str(seed), str(mode)]
         proc = subprocess.run(cmd, cwd=str(sim_root), capture_output=True,
@@ -147,10 +153,68 @@ def run_apl_subprocess(sim_root, module, deck_path, n, seed,
     except Exception as e:  # bad interpreter / subprocess init -> fail closed
         return {"status": "subprocess_error", "error": str(e)}
 
+    err = (proc.stderr or "").strip()[-500:]
+    if proc.returncode != 0:  # a crash after printing must not be read as a score
+        return {"status": "nonzero_exit", "error": f"exit {proc.returncode}: {err}"}
     out = (proc.stdout or "").strip().splitlines()
-    for line in reversed(out):  # last JSON line is the runner's verdict
+    for line in reversed(out):  # last JSON object line is the runner's verdict
         try:
-            return json.loads(line)
+            v = json.loads(line)
         except ValueError:
             continue
-    return {"status": "no_output", "error": (proc.stderr or "").strip()[-500:]}
+        if isinstance(v, dict):
+            return v
+    return {"status": "no_output", "error": err}
+
+
+def write_temp_apl(source, temp_dir, prefix):
+    """Write a model-patched APL to a fresh, uniquely-named .py in temp_dir and
+    return its Path (caller unlinks). Unique so concurrent optimizer/grinder
+    runs can't overwrite each other's candidate mid-score (#39 review)."""
+    Path(temp_dir).mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(suffix=".py", prefix=prefix, dir=str(temp_dir))
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(source)
+    return Path(name)
+
+
+def _is_num(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return False
+    try:
+        return math.isfinite(x)
+    except OverflowError:  # a JSON int beyond float range
+        return False
+
+
+def is_generated_winner(path):
+    """True for an optimizer/grinder output file (`*_opt_<date>.py`,
+    `*_grind_<date>.py`). Before #39 those were saved into apl/, so an existing
+    install may still hold some; APL discovery must skip them so unreviewed
+    model output is never picked up and imported in-process."""
+    return _WINNER_RE.search(Path(path).stem) is not None
+
+
+_WINNER_RE = re.compile(r"_(opt|grind)_\d{4}-\d{2}-\d{2}")
+
+
+def paired_runs_subprocess(sim_root, apl_path, deck_path, seeds, n_per_seed,
+                           timeout=DEFAULT_SMOKE_TIMEOUT):
+    """apl_optimizer._paired_runs, but OUT OF PROCESS (#39): run the APL file at
+    `apl_path` once per seed and return (per_seed_avg_kill, overall_win_rate,
+    per_seed_win_rate). Raises RuntimeError if the child did not run, so a
+    model-patched APL that crashes, hangs or has no APL class is never scored."""
+    seeds = list(seeds)  # consumed twice below; a one-shot iterable must still work
+    r = run_apl_subprocess(sim_root, str(apl_path), deck_path, n_per_seed, seeds,
+                           mode="paired", timeout=timeout)
+    if r.get("status") != "ran":
+        raise RuntimeError(f"{r.get('status')}: {str(r.get('error', ''))[:200]}")
+    kills, wr_series = r.get("kills"), r.get("wr_series")
+    if not (isinstance(kills, list) and isinstance(wr_series, list)
+            and len(kills) == len(wr_series) == len(seeds)
+            and all(k is None or _is_num(k) for k in kills)
+            and all(_is_num(w) and 0 <= w <= 1 for w in wr_series)):
+        raise RuntimeError(f"malformed paired result: {str(r)[:200]}")
+    wins = sum(round(w * n_per_seed) for w in wr_series)
+    total = n_per_seed * len(wr_series)
+    return kills, (wins / total if total else 0.0), wr_series
