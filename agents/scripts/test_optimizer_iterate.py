@@ -6,7 +6,7 @@ Run: python -I agents/scripts/test_optimizer_iterate.py   (from repo root)
 Items 1 (refinement) and 2 (save-to-disk) need run_optimizer's loop, which
 normally calls into mtg-sim. mtg-sim isn't importable here, so the sim seams
 (analyze_apl / parse_patches / apply_patch / _paired_runs / run_goldfish /
-load_* / find_*) are stubbed and the loop is driven for real -- this tests the
+find_*) are stubbed and the loop is driven for real -- this tests the
 BEHAVIOR (iteration 2 analyzes iteration 1's accepted source; the opt file lands
 on disk), not just the source text. Item 3 is a pure paired_verdict check.
 """
@@ -49,17 +49,23 @@ def _install_stubs(tmp, seen_sources, analyzed_counter):
     opt.find_apl_file = lambda deck, fmt="modern": apl_file
     opt.find_deck_file = lambda deck: deck_file
     opt.find_missing_cards = lambda df, src: []
-    # Tag by path so the original (slow) is distinguishable from every candidate
+    # Runs are keyed by SOURCE (#73: everything runs out of process from
+    # source), so the original (slow) is distinguishable from every candidate
     # (fast) -- the reconfirm step compares original vs best, so they must differ.
-    opt.load_apl_from_file = lambda path: ("ORIG" if Path(path) == apl_file else "CAND")
-    opt.run_goldfish = lambda apl, deck, n, **kw: {
-        "win_rate": 0.5, "avg_kill": 6.0, "fastest": 4, "games": n, "time": 1.0}
+    original = apl_file.read_text(encoding="utf-8")
 
-    def paired(apl, mainboard, seeds, n_per_seed):
+    def goldfish(source, deck, n, **kw):
+        assert source == original, "display baseline must run the original"
+        return {"win_rate": 0.5, "avg_kill": 6.0, "median_kill": 6.0, "fastest": 4,
+                "kill_dist": {}, "games": n, "time": 1.0, "class_name": "X"}
+    opt.run_goldfish = goldfish
+
+    def paired(source, deck, seeds, n_per_seed):
         # (per_seed_kills, overall_wr, per_seed_wr) -- 3-tuple since #37's WR guard
-        if apl == "ORIG":
+        if source == original:
             return ([6.0] * len(seeds), 0.5, [0.5] * len(seeds))   # baseline: slower
-        return ([5.0] * len(seeds), 0.6, [0.6] * len(seeds))       # candidate: faster -> improved
+        assert "fix-ANALYSIS-" in source, source                    # a patched candidate
+        return ([5.0] * len(seeds), 0.6, [0.6] * len(seeds))       # faster -> improved
     opt._paired_runs = paired
 
     def fake_analyze(deck_name, apl_source, baseline, missing, use_claude, model):
@@ -88,7 +94,7 @@ def _install_stubs(tmp, seen_sources, analyzed_counter):
 def test_iteration_refines_accepted_source_and_saves():
     saved = {k: getattr(opt, k) for k in
              ("SIM_ROOT", "HARNESS_ROOT", "find_apl_file", "find_deck_file",
-              "find_missing_cards", "load_apl_from_file", "run_goldfish",
+              "find_missing_cards", "run_goldfish",
               "_paired_runs", "analyze_apl", "parse_patches", "apply_patch")}
     saved_mods = {k: sys.modules.get(k) for k in ("data", "data.deck")}
     try:
@@ -113,6 +119,7 @@ def test_iteration_refines_accepted_source_and_saves():
             assert opt_files, "no optimized APL saved to disk"
             body = opt_files[0].read_text()
             assert "fix-ANALYSIS-1" in body, "saved APL missing the accepted patch"
+            assert not list((opt.SIM_ROOT / "apl").glob("_temp_*")), "temp APL left behind"
     finally:
         for k, v in saved.items():
             setattr(opt, k, v)

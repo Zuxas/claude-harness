@@ -98,15 +98,20 @@ while ($keepGoing) {
         $argsList = @($name, "--target", $target, "--max-iterations", $MaxIter, "--games", $Games, "--model", $Model)
         if ($timed) { $argsList += @("--duration", $deckBudget) }  # minutes, not wall-clock --until
 
-        python $Script @argsList
-        
-        # Auto-apply improvements
-        $safe = $name.ToLower().Replace(" ", "_")
-        $today = Get-Date -Format "yyyy-MM-dd"
-        $grindFile = Get-ChildItem "$SimRoot\apl" -Filter "${safe}_grind_${today}*" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-        if ($grindFile) {
-            Copy-Item $grindFile.FullName "$SimRoot\apl\${safe}.py" -Force
-            Write-Host "  APPLIED: $($grindFile.Name)"
+        # The grinder writes the path of the file THIS run saved (empty if none)
+        # to $savedTo, so an earlier same-day artifact is never re-counted.
+        $savedTo = [IO.Path]::GetTempFileName()
+        python $Script @argsList --saved-to $savedTo
+        # The grinder writes UTF-8 (no BOM); PS 5.1 would otherwise read ANSI.
+        $grindFile = (Get-Content $savedTo -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)
+        Remove-Item $savedTo -ErrorAction SilentlyContinue
+
+        # Report improvements; do NOT copy them over the canonical APL (#73).
+        # A grind result is model-written code: once it is the canonical file,
+        # every sim entry point (gauntlets, nightly) imports it in process. A
+        # human reviews it and promotes it, same as apl_optimizer's _opt_ files.
+        if ($grindFile -and $grindFile.Trim()) {
+            Write-Host "  IMPROVED (review, then copy over the deck's APL): $($grindFile.Trim())"
             $totalImproved++
         }
     }

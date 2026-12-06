@@ -1,7 +1,7 @@
 """Behavioral regression tests for #65: gemma_apl_factory must gate model code
 and run it OUT OF PROCESS -- never import it into this (secret-holding) process.
 
-No mtg-sim needed: run_apl_subprocess is stubbed, so the sim never runs; we only
+No mtg-sim needed: run_apl_source is stubbed, so the sim never runs; we only
 assert the factory's control flow (reject-before-execute, no in-process import,
 fail-closed). Runnable in CI and via `python agents/scripts/test_factory_sandbox.py`.
 """
@@ -43,12 +43,12 @@ def _recorder(ret):
 
 def _run(code, ret={"status": "ran", "win_rate": 0.5}):
     rec = _recorder(ret)
-    orig = f.run_apl_subprocess
-    f.run_apl_subprocess = rec
+    orig = f.run_apl_source
+    f.run_apl_source = rec
     try:
         ok, msg = f.validate_apl_code(code, "deck.txt", "foo", "modern")
     finally:
-        f.run_apl_subprocess = orig
+        f.run_apl_source = orig
     return ok, msg, rec
 
 
@@ -76,7 +76,7 @@ def test_clean_code_runs_out_of_process_never_imported():
     orig_imp = importlib.import_module
 
     def guard(name, *a, **k):
-        if name == "apl._temp_generated":
+        if name.startswith("apl"):
             raise AssertionError("model code imported IN-PROCESS -- must be sandboxed")
         return orig_imp(name, *a, **k)
 
@@ -88,7 +88,8 @@ def test_clean_code_runs_out_of_process_never_imported():
     assert ok is True, msg
     assert len(rec.calls) == 1, "validate must run the smoke exactly once"
     args, kwargs = rec.calls[0]
-    assert "apl._temp_generated" in args, args
+    assert args[1] == CLEAN, args                  # staged from source by apl_sandbox
+    assert not list((Path(_TMP) / "apl").glob("_temp_*")), "nothing staged in apl/"
     assert kwargs.get("mode") == "match", kwargs
 
 

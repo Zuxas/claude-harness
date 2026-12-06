@@ -40,7 +40,7 @@ from agent_hardening import AgentLogger, check_ollama_health, ollama_breaker
 # Shared containment gate + out-of-process smoke runner (#65). Model-generated
 # code is validated through the SAME boundary auto_pipeline uses, and is never
 # imported into this (secret-holding) process.
-from apl_sandbox import reject_bad_code, run_apl_subprocess
+from apl_sandbox import reject_bad_code, run_apl_source
 import urllib.request
 
 log = AgentLogger("gemma-apl-factory")
@@ -344,22 +344,11 @@ def validate_apl_code(code, deck_file, slug, format_name):
         return False, "Unsafe code rejected: {}".format(e)
     log.info("  Safety gate + syntax: PASS")
 
-    # 3b. Write to a temp module, then smoke it OUT OF PROCESS (#65): the model's
-    # code is NEVER imported into this process (which holds API/OAuth/GH creds).
-    # apl_sandbox.run_apl_subprocess loads + runs it in a `python -I` interpreter
-    # with a scrubbed, secret-free env and a timeout.
-    temp_path = APL_DIR / "_temp_generated.py"
-    try:
-        temp_path.write_text(code, encoding="utf-8")
-        if "apl._temp_generated" in sys.modules:
-            del sys.modules["apl._temp_generated"]
-        data = run_apl_subprocess(SIM_ROOT, "apl._temp_generated", deck_file,
-                                  100, 42, mode="match")
-    finally:
-        if temp_path.exists():
-            temp_path.unlink()
-        if "apl._temp_generated" in sys.modules:
-            del sys.modules["apl._temp_generated"]
+    # 3b. Smoke it OUT OF PROCESS (#65): the model's code is NEVER imported
+    # into this process (which holds API/OAuth/GH creds). apl_sandbox stages it
+    # in a private per-call temp dir (#73) and runs it in a `python -I`
+    # interpreter with a scrubbed, secret-free env and a timeout.
+    data = run_apl_source(SIM_ROOT, code, deck_file, 100, 42, mode="match")
 
     # 3c. Interpret the sandbox verdict. Fail closed: anything but status=="ran"
     # (crash, timeout, no APL class, subprocess init failure) is a rejection.

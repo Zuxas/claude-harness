@@ -33,6 +33,7 @@ from datetime import datetime
 # Add mtg-sim to path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
+from apl_sandbox import run_apl_subprocess  # noqa: E402
 SIM_ROOT = sim_root()
 sys.path.insert(0, str(SIM_ROOT))
 
@@ -116,10 +117,6 @@ def list_available_apls() -> dict:
 def run_goldfish(deck_name: str, n_games: int = 1000) -> dict:
     """Run goldfish simulation and return results summary."""
     try:
-        from data.deck import load_deck_from_file
-        from engine.runner import run_simulation
-        from apl.auto_apl import AutoAPLFactory
-        
         # Try to find deck file
         deck_dir = SIM_ROOT / "decks"
         deck_file = None
@@ -131,92 +128,51 @@ def run_goldfish(deck_name: str, n_games: int = 1000) -> dict:
         if not deck_file:
             return {"error": f"No deck file found for '{deck_name}'"}
         
-        mainboard, sideboard = load_deck_from_file(str(deck_file))
-        
-        # Try hand-written APL first, then auto
-        apl = _load_apl(deck_name)
-        if not apl:
-            factory = AutoAPLFactory()
-            apl = factory.get_apl(deck_name)
-        
-        print(f"[sim] Running {n_games} goldfish games with {type(apl).__name__}...")
+        # Every run is OUT OF PROCESS (#73). A per-deck file in apl/ may be
+        # model output (grinder/optimizer results, chunked/factory installs).
+        # With no file, the engine's GenericAPL pilot -- NOT AutoAPLFactory,
+        # which execs cached Claude-written Python and generates more on a miss.
+        apl_file = _find_apl_file(deck_name)
+        module = str(apl_file) if apl_file else "apl.generic_apl"
+        print(f"[sim] Running {n_games} goldfish games with {apl_file.name if apl_file else 'GenericAPL'} (sandboxed)...")
         start = time.time()
-        results = run_simulation(apl, mainboard, n=n_games, on_play=True)
+        d = run_apl_subprocess(SIM_ROOT, module, deck_file, n_games, 0, mode="goldfish")
+        if d.get("status") != "ran":
+            return {"error": f"sandbox {d.get('status')}: {str(d.get('error', ''))[:200]}"}
         elapsed = time.time() - start
-        
         return {
-            "deck": deck_name,
-            "apl": type(apl).__name__,
-            "games": n_games,
-            "win_rate": results.win_rate(),
-            "avg_kill": results.avg_kill_turn(),
-            "median_kill": results.median_kill_turn(),
-            "fastest": min(results.kill_turns) if results.kill_turns else 0,
+            "deck": deck_name, "apl": d.get("class_name"), "games": n_games,
+            "win_rate": d["win_rate"], "avg_kill": d["avg_kill_turn"],
+            "median_kill": d["median_kill"], "fastest": d["fastest"] or 0,
             "time_sec": round(elapsed, 1),
-            "games_per_sec": round(n_games / elapsed, 0),
+            "games_per_sec": round(n_games / max(elapsed, 1e-9), 0),
         }
     except Exception as e:
         return {"error": str(e)}
 
 
-def _load_apl(deck_name: str):
-    """Try to load a hand-written APL by deck name."""
+def _find_apl_file(deck_name: str):
+    """The per-deck APL file for `deck_name`, or None."""
     apl_dir = SIM_ROOT / "apl"
     safe_name = deck_name.lower().replace(" ", "_").replace("-", "_")
-    
-    # Direct file match
     apl_file = apl_dir / f"{safe_name}.py"
-    if not apl_file.exists():
-        # Fuzzy match
-        for f in apl_dir.glob("*.py"):
-            if safe_name in f.stem.lower():
-                apl_file = f
-                break
-    
-    if not apl_file.exists():
-        return None
-    
-    try:
-        import importlib.util
-        from apl.base_apl import BaseAPL
-        spec = importlib.util.spec_from_file_location(f"apl_{safe_name}", str(apl_file))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        
-        for attr_name in dir(module):
-            attr = getattr(module, attr_name)
-            if isinstance(attr, type) and issubclass(attr, BaseAPL) and attr is not BaseAPL:
-                return attr()
-    except Exception as e:
-        print(f"[apl] Failed to load {apl_file.name}: {e}")
+    if apl_file.exists():
+        return apl_file
+    for f in apl_dir.glob("*.py"):  # fuzzy match
+        if safe_name in f.stem.lower():
+            return f
     return None
 
 
 def run_gauntlet(deck_name: str, format_name: str = "modern", 
                  n_games: int = 500) -> dict:
-    """Run deck vs all opponents in the format. Returns matchup matrix."""
-    try:
-        from engine.meta_solver import MetaSolver
-        
-        solver = MetaSolver(format_name=format_name, sim_root=str(SIM_ROOT))
-        print(f"[gauntlet] Running {deck_name} vs field ({format_name})...")
-        start = time.time()
-        results = solver.run_single_deck(deck_name, n_per_matchup=n_games)
-        elapsed = time.time() - start
-        
-        return {
-            "deck": deck_name,
-            "format": format_name,
-            "field_wr": results.get("field_weighted_wr", 0),
-            "matchups": results.get("matchups", {}),
-            "worst_matchup": results.get("worst_matchup", "unknown"),
-            "best_matchup": results.get("best_matchup", "unknown"),
-            "time_sec": round(elapsed, 1),
-        }
-    except Exception as e:
-        # Fallback: run individual goldfish if meta solver not available
-        print(f"[gauntlet] MetaSolver not available, running goldfish only: {e}")
-        return run_goldfish(deck_name, n_games)
+    """Goldfish only, out of process (#73). The old body called
+    engine.meta_solver.MetaSolver.run_single_deck, which the engine does not
+    have, so it always fell back to this; and a real field run would import
+    every opponent APL in process. A sandboxed field run waits on mtg-sim#124
+    (use matchup_gauntlet.py for the matrix meanwhile)."""
+    print(f"[gauntlet] No sandboxed field run ({format_name}); running goldfish only")
+    return run_goldfish(deck_name, n_games)
 
 
 # ---------------------------------------------------------------------------
