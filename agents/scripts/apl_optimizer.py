@@ -37,7 +37,8 @@ from copy import deepcopy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
-from apl_sandbox import reject_new_violations  # noqa: E402
+from apl_sandbox import (reject_new_violations, paired_runs_subprocess,  # noqa: E402
+                         write_temp_apl, is_generated_winner)
 SIM_ROOT = sim_root()
 HARNESS_ROOT = harness_root()
 sys.path.insert(0, str(SIM_ROOT))
@@ -178,28 +179,22 @@ def ask_gemma(prompt, model="gemma4", max_tokens=4096):
 # ---------------------------------------------------------------------------
 
 def find_apl_file(deck_name, format_name="modern"):
-    """Find the APL Python file for a deck, checking format-specific first."""
+    """Find the APL Python file for a deck, checking format-specific first.
+    Never returns an optimizer/grinder output left in apl/ by a pre-#39 run:
+    that is unreviewed model code, and the caller imports it in-process."""
     apl_dir = SIM_ROOT / "apl"
     safe = deck_name.lower().replace(" ", "_").replace("-", "_")
 
-    # 1. Format-specific match APL (e.g., gruul_aggro_standard_match.py)
-    fmt_match = apl_dir / f"{safe}_{format_name}_match.py"
-    if fmt_match.exists():
-        return fmt_match
-
-    # 2. Generic match APL (e.g., gruul_aggro_match.py)
-    gen_match = apl_dir / f"{safe}_match.py"
-    if gen_match.exists():
-        return gen_match
-
-    # 3. Base APL (e.g., gruul_aggro.py)
-    base = apl_dir / f"{safe}.py"
-    if base.exists():
-        return base
+    # 1. Format-specific match APL (gruul_aggro_standard_match.py),
+    # 2. generic match APL (gruul_aggro_match.py), 3. base APL (gruul_aggro.py)
+    for name in (f"{safe}_{format_name}_match.py", f"{safe}_match.py", f"{safe}.py"):
+        f = apl_dir / name
+        if f.exists() and not is_generated_winner(f):
+            return f
 
     # 4. Fuzzy match
-    for f in apl_dir.glob("*.py"):
-        if safe in f.stem.lower():
+    for f in sorted(apl_dir.glob("*.py")):
+        if safe in f.stem.lower() and not is_generated_winner(f):
             return f
     return None
 
@@ -219,13 +214,11 @@ def load_apl_from_file(apl_path):
     spec = importlib.util.spec_from_file_location("temp_apl", str(apl_path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    
-    # Find the APL class (subclass of BaseAPL or has main_phase method)
-    for name in dir(module):
-        obj = getattr(module, name)
-        if isinstance(obj, type) and name.endswith("APL") and name != "BaseAPL":
-            return obj()
-    return None
+    # Same chooser as the paired child, so the report run and the paired
+    # baseline/candidates use the same class (#39 review).
+    from _apl_smoke_runner import _find_apl_class
+    cls, _ = _find_apl_class(module)
+    return cls() if cls else None
 
 
 # ---------------------------------------------------------------------------
@@ -234,7 +227,7 @@ def load_apl_from_file(apl_path):
 
 def run_goldfish(apl, deck, n=500, seed=None):
     """Run goldfish sim and return results dict. Pass a seed for reproducible,
-    paired comparisons (common random numbers) -- see _paired_runs (#16)."""
+    paired comparisons (common random numbers) -- see paired_runs_subprocess (#16)."""
     from engine.runner import run_simulation
     start = time.time()
     results = run_simulation(apl, deck, n=n, on_play=True, seed=seed)
@@ -268,21 +261,11 @@ def _mean_kill(kills):
     return sum(vals) / len(vals) if vals else None
 
 
-def _paired_runs(apl, deck, seeds, n_per_seed):
-    """Run `apl` once per seed and return (per_seed_avg_kill, overall_win_rate,
-    per_seed_win_rate). Using the SAME seed for baseline and candidate makes the
-    two share identical game draws (common random numbers), so a no-op change
-    produces identical per-seed results and both the kill and win-rate paired
-    deltas are exactly zero. The per-seed win rates are the paired samples the
-    WR guard's significance test uses (#37)."""
-    kills, wr_series, wins, total = [], [], 0, 0
-    for s in seeds:
-        r = run_goldfish(apl, deck, n=n_per_seed, seed=s)
-        kills.append(r["avg_kill"])
-        wr_series.append(r["win_rate"])
-        wins += round(r["win_rate"] * n_per_seed)
-        total += n_per_seed
-    return kills, (wins / total if total else 0.0), wr_series
+# Paired runs themselves are apl_sandbox.paired_runs_subprocess: one run per
+# seed, out of process (#39). Using the SAME seeds for baseline and candidate
+# makes the two share identical game draws (common random numbers), so a no-op
+# change produces identical per-seed results and both paired deltas are exactly
+# zero. The per-seed win rates feed the WR guard's significance test (#37).
 
 
 def _wr_regressed(base_wr, patched_wr, base_wr_series=None, patched_wr_series=None,
@@ -642,7 +625,14 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
     _PAIRS = 10
     _n_per_seed = max(1, n_games // _PAIRS)
     _tune_seeds = list(range(1001, 1001 + _PAIRS))
-    base_kills, base_wr, base_wr_series = _paired_runs(original_apl, mainboard, _tune_seeds, _n_per_seed)
+    # Out of process like every candidate (#39): baseline and candidate must run
+    # through the same path or the common-random-number pairing is not exact.
+    try:
+        base_kills, base_wr, base_wr_series = paired_runs_subprocess(
+            SIM_ROOT, apl_file, deck_file, _tune_seeds, _n_per_seed)
+    except RuntimeError as e:
+        log(f"[FAIL] Paired baseline did not run out of process: {str(e)[:200]}")
+        return
     log(f"  Paired baseline: {_PAIRS} seeds x {_n_per_seed} games, "
         f"mean kill {_mean_kill(base_kills):.2f}, WR {base_wr:.1%}")
 
@@ -701,10 +691,8 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
                 continue
             
             # The patch is model output: it must not add an import or an
-            # eval/exec/open that the APL did not already have (#73).
-            # ponytail: the patched APL is still loaded IN this process for the
-            # paired runs; move those into apl_sandbox.run_apl_subprocess when
-            # the paired-seed comparison can run out of process.
+            # eval/exec/open that the APL did not already have (#73). It is
+            # then only ever run out of process (#39), never imported here.
             try:
                 reject_new_violations(current_source, patched_source)
             except (ValueError, SyntaxError) as e:
@@ -714,37 +702,22 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
                                    "error": str(e)[:200]})
                 continue
 
-            # Write patched APL to temp file
-            temp_dir = HARNESS_ROOT / "agents" / "temp"
-            temp_dir.mkdir(exist_ok=True)
-            temp_apl_file = temp_dir / f"patched_apl_{iteration}_{i}.py"
-            temp_apl_file.write_text(patched_source, encoding="utf-8")
-            
-            # Try to load patched APL
+            temp_apl_file = write_temp_apl(patched_source, HARNESS_ROOT / "agents" / "temp",
+                                           f"patched_apl_{iteration}_{i}_")
+
+            # Run the candidate on the SAME seeds as the baseline (#16), out of
+            # process (#39). A load failure, crash or timeout all land here.
             try:
-                patched_apl = load_apl_from_file(temp_apl_file)
-                if not patched_apl:
-                    log(f"    FAIL: Could not load patched APL class")
-                    all_results.append({"iteration": iteration, "patch": i+1,
-                                       "issue": patch["issue"], "status": "load_fail"})
-                    continue
-            except Exception as e:
-                log(f"    FAIL: Syntax error in patch: {str(e)[:100]}")
-                all_results.append({"iteration": iteration, "patch": i+1,
-                                   "issue": patch["issue"], "status": "syntax_error",
-                                   "error": str(e)[:200]})
-                continue
-            
-            # Run the candidate on the SAME seeds as the baseline (#16).
-            try:
-                patched_kills, patched_wr, patched_wr_series = _paired_runs(
-                    patched_apl, mainboard, _tune_seeds, _n_per_seed)
-            except Exception as e:
-                log(f"    FAIL: Sim crashed with patch: {str(e)[:100]}")
+                patched_kills, patched_wr, patched_wr_series = paired_runs_subprocess(
+                    SIM_ROOT, temp_apl_file, deck_file, _tune_seeds, _n_per_seed)
+            except RuntimeError as e:
+                log(f"    FAIL: Patched APL did not run: {str(e)[:100]}")
                 all_results.append({"iteration": iteration, "patch": i+1,
                                    "issue": patch["issue"], "status": "sim_crash",
                                    "error": str(e)[:200]})
                 continue
+            finally:
+                temp_apl_file.unlink(missing_ok=True)
 
             verdict = paired_verdict(base_kills, patched_kills, base_wr, patched_wr,
                                      base_wr_series=base_wr_series,
@@ -777,9 +750,6 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
                                  "wr_series": patched_wr_series,
                                  "mean": patched_mean, "source": patched_source}
 
-            # Clean up temp file
-            temp_apl_file.unlink(missing_ok=True)
-
         # Promote this iteration's winner: advance the working source AND the
         # paired baseline to it, so the next iteration compares against the
         # improved APL. No improvement this round -> the same source would yield
@@ -804,13 +774,14 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
     # it no longer clears significance on new seeds, discard it (#16).
     if best_patch:
         confirm_seeds = list(range(5001, 5001 + _PAIRS))
-        reconfirm_file = HARNESS_ROOT / "agents" / "temp" / "reconfirm_best.py"
+        reconfirm_file = None
         try:
-            reconfirm_file.parent.mkdir(exist_ok=True)
-            reconfirm_file.write_text(best_patch["source"], encoding="utf-8")
-            best_apl = load_apl_from_file(reconfirm_file)
-            cbase_kills, cbase_wr, cbase_series = _paired_runs(original_apl, mainboard, confirm_seeds, _n_per_seed)
-            cpatch_kills, cpatch_wr, cpatch_series = _paired_runs(best_apl, mainboard, confirm_seeds, _n_per_seed)
+            reconfirm_file = write_temp_apl(best_patch["source"],
+                                            HARNESS_ROOT / "agents" / "temp", "reconfirm_best_")
+            cbase_kills, cbase_wr, cbase_series = paired_runs_subprocess(
+                SIM_ROOT, apl_file, deck_file, confirm_seeds, _n_per_seed)
+            cpatch_kills, cpatch_wr, cpatch_series = paired_runs_subprocess(
+                SIM_ROOT, reconfirm_file, deck_file, confirm_seeds, _n_per_seed)
             # Pass the fresh per-seed WR series so the WR guard (not just the kill
             # guard) is re-validated on the fresh seeds (#37 review).
             cverdict = paired_verdict(cbase_kills, cpatch_kills, cbase_wr, cpatch_wr,
@@ -823,15 +794,20 @@ def run_optimizer(deck_name, format_name="modern", n_games=500,
             log(f"    Re-confirmation failed ({str(e)[:80]}); discarding best to be safe.")
             best_patch = None
         finally:
-            reconfirm_file.unlink(missing_ok=True)
+            if reconfirm_file:
+                reconfirm_file.unlink(missing_ok=True)
 
     # Save the reconfirmed optimized APL to a stable path so the winning code
     # survives the run (the temp files are unlinked; the old code kept it only as
     # a 300-char report excerpt). A human reviews it and promotes over the
-    # original -- the optimizer never overwrites the live APL (#15).
+    # original -- the optimizer never overwrites the live APL (#15). It lands in
+    # apl_candidates/, NOT apl/: unreviewed model output in apl/ would be picked
+    # up and imported in-process by the fuzzy apl/*.py lookups here, in the
+    # grinder and in apl_tuner (#39).
     if best_patch:
-        opt_path = SIM_ROOT / "apl" / f"{apl_file.stem}_opt_{TODAY}.py"
+        opt_path = SIM_ROOT / "apl_candidates" / f"{apl_file.stem}_opt_{TODAY}.py"
         try:
+            opt_path.parent.mkdir(exist_ok=True)
             opt_path.write_text(best_patch["source"], encoding="utf-8")
             best_patch["saved_to"] = str(opt_path)
             log(f"\n  Saved optimized APL: {opt_path}")
