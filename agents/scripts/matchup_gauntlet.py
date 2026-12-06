@@ -42,7 +42,7 @@ from agent_hardening import AgentLogger, LoopController
 # mtg-sim imports
 from data.deck import load_deck_from_file
 from apl.base_apl import BaseAPL
-from apl.match_apl import MatchAPL, GoldfishAdapter, GenericMatchAPL
+from apl.match_apl import MatchAPL, GoldfishAdapter, GenericMatchAPL, RemovalAwareGoldfishAdapter
 from engine.match_engine import run_match_set, print_match_report
 
 
@@ -231,14 +231,33 @@ def discover_decks(format_name: str, top_n: Optional[int] = None) -> list[dict]:
 # APL discovery and wrapping
 # ---------------------------------------------------------------------------
 
-def _find_apl_class(module) -> Optional[type]:
-    """Find a class in the module that's a subclass of BaseAPL (but not BaseAPL itself)."""
-    for name, obj in inspect.getmembers(module, inspect.isclass):
-        if obj is BaseAPL or obj is MatchAPL or obj is GoldfishAdapter or obj is GenericMatchAPL:
-            continue
-        if issubclass(obj, (BaseAPL, MatchAPL)):
-            return obj
-    return None
+def _find_apl_class(module, base: type = BaseAPL) -> type:
+    """The deck's concrete APL class of kind `base` (MatchAPL for a match rung).
+
+    Classes DEFINED in the module win over imported ones: getmembers() sorts by
+    name, so the old first-match picked an imported base (e.g. AwareMatchAPL,
+    abstract) or an imported goldfish class over the deck's own subclass (#54).
+    Imported classes are used only when the module declares none of its own
+    (a deliberate re-export). The module exists, so finding no concrete class of
+    the right kind is an APLLoadError, never a silent fall-through.
+    """
+    skip = (BaseAPL, MatchAPL, GoldfishAdapter, GenericMatchAPL, RemovalAwareGoldfishAdapter)
+    elig = [obj for _, obj in inspect.getmembers(module, inspect.isclass)
+            if obj not in skip and issubclass(obj, base)]
+    own = [c for c in elig if c.__module__ == module.__name__]
+    pool = own or elig
+    concrete = [c for c in pool if not inspect.isabstract(c)]
+    if not concrete:
+        what = f"only abstract {[c.__name__ for c in pool]}" if pool else "none"
+        raise APLLoadError(f"{module.__name__}: no concrete {base.__name__} class ({what})")
+    return concrete[0]
+
+
+class APLLoadError(Exception):
+    """A deck's APL module exists but cannot be imported or instantiated."""
+
+
+BROKEN = "BROKEN"   # apl_source for an entry whose deck or APL failed to load
 
 
 def load_apl_for_deck(slug: str, format_name: str = "") -> tuple[MatchAPL, str]:
@@ -252,47 +271,35 @@ def load_apl_for_deck(slug: str, format_name: str = "") -> tuple[MatchAPL, str]:
       4. Fall back to GenericMatchAPL
 
     Returns (apl_instance, source_label).
+
+    Only a module that does not EXIST falls through to the next rung. A module
+    that exists but fails to import or instantiate raises APLLoadError: the old
+    code swallowed those and quietly played the deck as GenericMatchAPL under
+    its own name (#54 found affinity/sultai_midrange/uw_control doing this).
     """
-    # 1. Try format-specific match APL (e.g., gruul_aggro_standard_match)
+    candidates = []
     if format_name:
-        fmt_module = f"apl.{slug}_{format_name}_match"
+        candidates.append((f"apl.{slug}_{format_name}_match", True))
+    candidates += [(f"apl.{slug}_match", True), (f"apl.{slug}", False)]
+
+    for mod_name, match_only in candidates:
         try:
-            mod = importlib.import_module(fmt_module)
-            cls = _find_apl_class(mod)
-            if cls and issubclass(cls, MatchAPL):
-                return cls(), "match-apl"
-        except (ImportError, ModuleNotFoundError):
-            pass
+            mod = importlib.import_module(mod_name)
+        except ModuleNotFoundError as e:
+            if e.name in (mod_name, "apl"):
+                continue          # no such APL file: try the next rung
+            raise APLLoadError(f"{mod_name}: {e}") from e
         except Exception as e:
-            log.warn(f"Error loading format match APL {fmt_module}: {e}")
-
-    # 2. Try generic match APL (e.g., gruul_aggro_match)
-    match_module_name = f"apl.{slug}_match"
-    try:
-        mod = importlib.import_module(match_module_name)
-        cls = _find_apl_class(mod)
-        if cls and issubclass(cls, MatchAPL):
+            raise APLLoadError(f"{mod_name}: {type(e).__name__}: {e}") from e
+        cls = _find_apl_class(mod, MatchAPL if match_only else BaseAPL)
+        try:
             apl = cls()
+        except Exception as e:
+            raise APLLoadError(f"{mod_name}.{cls.__name__}(): {type(e).__name__}: {e}") from e
+        if match_only:
             return apl, "match-apl"
-    except (ImportError, ModuleNotFoundError):
-        pass
-    except Exception as e:
-        log.warn(f"Error loading match APL {match_module_name}: {e}")
+        return GoldfishAdapter(apl), "goldfish-wrapped"
 
-    # 2. Try goldfish APL -> wrap in GoldfishAdapter
-    goldfish_module_name = f"apl.{slug}"
-    try:
-        mod = importlib.import_module(goldfish_module_name)
-        cls = _find_apl_class(mod)
-        if cls:
-            inner = cls()
-            return GoldfishAdapter(inner), "goldfish-wrapped"
-    except (ImportError, ModuleNotFoundError):
-        pass
-    except Exception as e:
-        log.warn(f"Error loading goldfish APL {goldfish_module_name}: {e}")
-
-    # 3. Fallback: GenericMatchAPL
     return GenericMatchAPL(), "generic"
 
 
@@ -304,14 +311,15 @@ def prepare_entries(decks: list[dict]) -> list[dict]:
     entries = []
     for d in decks:
         log.info(f"Loading deck: {d['name']} ({d['file']})")
+        # A deck that fails to load is KEPT as BROKEN (apl=None) so its pairs show
+        # FAIL and the run exits non-zero, instead of vanishing from the matrix (#54).
         try:
             mainboard, sideboard = load_deck_from_file(d["file"])
+            apl, source = load_apl_for_deck(d["slug"], d.get("format", ""))
+            log.info(f"  APL: {source} ({apl.__class__.__name__})")
         except Exception as e:
-            log.error(f"Failed to load deck {d['name']}: {e}")
-            continue
-
-        apl, source = load_apl_for_deck(d["slug"], d.get("format", ""))
-        log.info(f"  APL: {source} ({apl.__class__.__name__})")
+            log.error(f"  BROKEN: {d['name']} will FAIL every pair: {e}")
+            mainboard, sideboard, apl, source = [], [], None, BROKEN
 
         d["mainboard"] = mainboard
         d["sideboard"] = sideboard
@@ -320,10 +328,11 @@ def prepare_entries(decks: list[dict]) -> list[dict]:
         entries.append(d)
 
     # Summary
-    real_count = sum(1 for e in entries if e["apl_source"] != "generic")
+    n_broken = sum(1 for e in entries if e["apl_source"] == BROKEN)
     generic_count = sum(1 for e in entries if e["apl_source"] == "generic")
-    log.info(f"APL coverage: {real_count} real, {generic_count} generic "
-             f"({len(entries)} total)")
+    real_count = len(entries) - generic_count - n_broken
+    log.info(f"APL coverage: {real_count} real, {generic_count} generic, "
+             f"{n_broken} broken ({len(entries)} total)")
     return entries
 
 
@@ -422,6 +431,17 @@ def run_gauntlet(entries: list[dict], games: int = 500,
 
     ctrl = LoopController(max_steps=total_pairs, time_budget=7200, stall_limit=total_pairs)
 
+    # Pairs with a BROKEN deck fail up front, identically in both modes. Seeds stay
+    # 42 + index-in-the-FULL-pair-list so a broken deck doesn't reseed other cells.
+    runnable = []
+    for idx, (deck_a, deck_b) in enumerate(pairs):
+        if deck_a["apl"] is None or deck_b["apl"] is None:
+            log.error(f"  {deck_a['name']} vs {deck_b['name']}: FAILED (deck/APL failed to load)")
+            failed_pairs.append((deck_a["name"], deck_b["name"]))
+            ctrl.step(progress=False)
+        else:
+            runnable.append((idx, deck_a, deck_b))
+
     if parallel_matchups > 1:
         # True multiprocessing: spread across CPU cores
         from multiprocessing import Pool
@@ -429,7 +449,7 @@ def run_gauntlet(entries: list[dict], games: int = 500,
         t0_all = time.time()
 
         worker_args = []
-        for idx, (deck_a, deck_b) in enumerate(pairs):
+        for idx, deck_a, deck_b in runnable:
             worker_args.append((
                 deck_a["name"], deck_a["mainboard"], _get_apl_info(deck_a["apl"]),
                 deck_b["name"], deck_b["mainboard"], _get_apl_info(deck_b["apl"]),
@@ -458,7 +478,7 @@ def run_gauntlet(entries: list[dict], games: int = 500,
 
     else:
         # Sequential execution (original)
-        for idx, (deck_a, deck_b) in enumerate(pairs):
+        for idx, deck_a, deck_b in runnable:
             if not ctrl.can_continue():
                 log.warn(f"Loop controller stopped: {ctrl.stop_reason}")
                 break
@@ -871,9 +891,11 @@ Examples:
     # 4. Run the gauntlet
     matrix, failed_pairs = run_gauntlet(entries, games=args.games, single_deck=args.deck,
                                         parallel_matchups=args.parallel)
-    if not matrix:
+    if not matrix and not failed_pairs:
         log.error("No results produced. Exiting.")
         sys.exit(1)
+    # An all-FAILED run still publishes its FAIL / N/A reports (and exits 1 below),
+    # so a stale previous report can't sit at the output path looking current (#54).
 
     # 5. Compute field-weighted win rates
     field_wr = compute_field_wr(matrix, entries, args.format)
