@@ -15,9 +15,12 @@ specs/2026-11-28-generated-code-containment.md.
 """
 import ast as _ast
 import json
+import math
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Generated APLs are pure decision logic over the engine's own objects. They may
@@ -129,16 +132,21 @@ def run_apl_subprocess(sim_root, module, deck_path, n, seed,
     """Run an already-written, already-gated generated APL OUT OF PROCESS and
     return the runner's verdict dict. NEVER imports the model code in-process.
 
+    `module` is a dotted module name or a path to a .py file (run_apl_source).
     `python -I` (cwd + script dir off sys.path) + a scrubbed env (no secrets) +
-    a timeout. mode is "goldfish" (lethal-rate + avg kill turn) or "match" (WR
-    vs GenericMatchAPL). Fails closed: a timeout, a crash, or unparseable output
-    returns a dict whose status is not "ran" (never raises for those), so a
+    a timeout. mode is "goldfish", "logs", "match" or "paired" (see
+    _apl_smoke_runner). Fails closed: a timeout, a nonzero exit, unparseable
+    output, or a "ran" verdict missing a field its mode needs returns a dict
+    whose status is not "ran" (never raises for those), so a
     caller that only ships on status == "ran" cannot be fooled into treating a
     failed sandbox as a pass."""
     try:
         # Interpreter resolution is inside the try so a bad MTG_SMOKE_PYTHON
         # override fails closed (non-"ran" status) rather than raising.
-        cmd = [_smoke_python(sim_root), "-I", str(SMOKE_RUNNER), str(sim_root),
+        # -B only stops the child WRITING .pyc files; it still reads an existing
+        # cache. Staleness is avoided by staging under a unique path
+        # (run_apl_source), not by -B.
+        cmd = [_smoke_python(sim_root), "-I", "-B", str(SMOKE_RUNNER), str(sim_root),
                str(module), str(deck_path), str(n), str(seed), str(mode)]
         proc = subprocess.run(cmd, cwd=str(sim_root), capture_output=True,
                               text=True, timeout=timeout, env=child_env())
@@ -147,10 +155,95 @@ def run_apl_subprocess(sim_root, module, deck_path, n, seed,
     except Exception as e:  # bad interpreter / subprocess init -> fail closed
         return {"status": "subprocess_error", "error": str(e)}
 
-    out = (proc.stdout or "").strip().splitlines()
-    for line in reversed(out):  # last JSON line is the runner's verdict
-        try:
-            return json.loads(line)
+    err = (proc.stderr or "").strip()[-500:]
+    if proc.returncode != 0:  # a crashed child's stdout is not a verdict
+        return {"status": "crashed", "returncode": proc.returncode, "error": err}
+    data = None
+    for line in reversed((proc.stdout or "").strip().splitlines()):
+        try:  # last JSON line is the runner's verdict
+            data = json.loads(line)
+            break
         except ValueError:
             continue
-    return {"status": "no_output", "error": (proc.stderr or "").strip()[-500:]}
+    if not isinstance(data, dict):
+        return {"status": "no_output", "error": err}
+    if data.get("status") == "ran" and not _well_formed(data, mode, seed):
+        return {"status": "bad_output", "error": str(data)[:500]}
+    return data
+
+
+_MISSING = object()
+
+
+def _num(x, lo=None, hi=None, none_ok=False):
+    """x is a finite real number in [lo, hi]; None passes only if none_ok. A
+    MISSING key never passes: an explicit null means "no kill in the sample",
+    an omitted key means a broken runner."""
+    if x is None:
+        return none_ok
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return False
+    try:  # a JSON int past float range makes isfinite raise OverflowError
+        if not math.isfinite(x):
+            return False
+    except OverflowError:
+        return False
+    return (lo is None or x >= lo) and (hi is None or x <= hi)
+
+
+def _int_key(k):
+    try:
+        int(k)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _well_formed(d, mode, seed):
+    """A "ran" verdict carries every field its mode's callers index, with the
+    types they use: metrics finite, nullable metrics present (null allowed),
+    kill_dist {int-able key: number}, games[].kill_turn a number (#73)."""
+    if d.get("mode") != mode:
+        return False
+    if mode == "paired":
+        rows = d.get("per_seed")
+        return (isinstance(rows, list) and len(rows) == len(str(seed).split(","))
+                and all(isinstance(r, dict) and _num(r.get("win_rate"), 0, 1)
+                        and _num(r.get("avg_kill_turn", _MISSING), none_ok=True)
+                        for r in rows))
+    if not _num(d.get("win_rate"), 0, 1):
+        return False
+    if mode == "match":
+        return True
+    dist = d.get("kill_dist")
+    ok = (all(_num(d.get(k, _MISSING), none_ok=True)
+              for k in ("avg_kill_turn", "median_kill", "fastest"))
+          and isinstance(dist, dict)
+          and all(_int_key(k) and _num(v) for k, v in dist.items()))
+    if mode == "logs":
+        ok = ok and isinstance(d.get("games"), list) and all(
+            isinstance(g, dict) and _num(g.get("kill_turn"))
+            and isinstance(g.get("log"), str) for g in d["games"])
+    return ok
+
+
+def run_apl_source(sim_root, source, deck_path, n, seed,
+                   mode="goldfish", timeout=DEFAULT_SMOKE_TIMEOUT):
+    """Run APL `source` out of process without ever writing it into the sim's
+    apl/ package (#73). Staged as candidate.py in a fresh mkdtemp directory:
+    unique per call (concurrent runs can't clobber each other, no stale
+    bytecode), created exclusively and private to this user, and outside every
+    baseline-discovery glob. Removed afterwards whatever happens. Never raises:
+    a staging failure is a non-"ran" status like any other."""
+    d = None
+    try:
+        d = tempfile.mkdtemp(prefix="apl_stage_")
+        path = Path(d) / "candidate.py"
+        path.write_text(source, encoding="utf-8")
+        return run_apl_subprocess(sim_root, str(path), deck_path, n, seed,
+                                  mode=mode, timeout=timeout)
+    except OSError as e:
+        return {"status": "stage_error", "error": str(e)}
+    finally:
+        if d:
+            shutil.rmtree(d, ignore_errors=True)

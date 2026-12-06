@@ -41,7 +41,7 @@ sys.path.insert(0, str(SIM_ROOT))
 sys.path.insert(0, str(HARNESS_ROOT / "agents" / "scripts"))
 
 from agent_hardening import AgentLogger, check_ollama_health, ollama_breaker
-from apl_sandbox import reject_bad_code, run_apl_subprocess
+from apl_sandbox import reject_bad_code, run_apl_source
 import urllib.request
 
 log = AgentLogger("gemma-chunked")
@@ -456,13 +456,7 @@ def validate_apl(code, deck_file):
     except ValueError as e:
         return False, "Unsafe code rejected: " + str(e)
 
-    temp_path = APL_DIR / "_temp_chunked.py"
-    try:
-        temp_path.write_text(code, encoding="utf-8")
-        data = run_apl_subprocess(SIM_ROOT, "apl._temp_chunked", deck_file, 100, 42, mode="match")
-    finally:
-        if temp_path.exists():
-            temp_path.unlink()
+    data = run_apl_source(SIM_ROOT, code, deck_file, 100, 42, mode="match")
 
     if data.get("status") != "ran":
         return False, "Smoke failed ({}): {}".format(data.get("status"), data.get("error") or "unknown")

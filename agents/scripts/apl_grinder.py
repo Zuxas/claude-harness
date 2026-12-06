@@ -10,13 +10,13 @@ USAGE:
   python apl_grinder.py "Amulet Titan" --analyze-logs
 """
 
-import sys, os, json, time, re, importlib.util, argparse
+import sys, os, json, time, re, argparse
 from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from roots import sim_root, harness_root  # noqa: E402
-from apl_sandbox import reject_new_violations  # noqa: E402
+from apl_sandbox import reject_new_violations, run_apl_source  # noqa: E402
 SIM_ROOT = sim_root()
 HARNESS_ROOT = harness_root()
 RULES_FILE = HARNESS_ROOT / "knowledge" / "rules" / "mtg-rules-engine.md"
@@ -134,56 +134,23 @@ def _call_gemini(prompt, max_tokens=4096):
 # Sim — with logs (baseline) and fast parallel (testing)
 # ---------------------------------------------------------------------------
 
-def run_sim_with_logs(apl, deck, n=200):
-    """Single-threaded sim with game logs for analysis."""
-    from engine.runner import run_simulation
+def run_sim_with_logs(source, deck_file, n=200):
+    """Baseline run WITH per-game summaries, OUT OF PROCESS (#73): the APL in
+    apl/ may itself be model output (a saved _grind_/_opt_ file, a promoted
+    grinder result, a chunked/factory install), so it is never loaded here.
+    Seeded (0) where the old in-process run was not. Returns None if the
+    sandbox did not run cleanly."""
     start = time.time()
-    results = run_simulation(apl, deck, n=n, on_play=True, store_logs=True)
-    elapsed = time.time() - start
-    
-    games = []
-    for gr in results.game_logs:
-        lines = [f"Hand: {gr.opening_hand}", f"Mulls: {gr.mulligans}"]
-        for snap in gr.turn_snapshots:
-            t = snap.get("turn", "?")
-            lines.append(
-                f"T{t}: {snap.get('damage_dealt',0)}dmg "
-                f"{snap.get('lands_in_play',0)}lands "
-                f"{snap.get('creatures_in_play',0)}creatures(pow={snap.get('total_power',0)}) "
-                f"{snap.get('hand_size',0)}cards"
-            )
-        games.append({"kill_turn": gr.kill_turn, "log": "\n".join(lines),
-                       "hand": gr.opening_hand, "mulls": gr.mulligans})
-    
+    d = run_apl_source(SIM_ROOT, source, deck_file, n, 0, mode="logs")
+    if d.get("status") != "ran":
+        log(f"  FAIL: baseline {d.get('status')} {str(d.get('error', ''))[:120]}")
+        return None
     return {
-        "avg_kill": results.avg_kill_turn(),
-        "fastest": min(results.kill_turns) if results.kill_turns else 99,
-        "win_rate": results.win_rate(),
-        "dist": results.kill_turn_distribution(),
-        "games": games, "time": round(elapsed, 1),
-    }
-
-
-def run_sim_fast(apl, deck, n=200):
-    """Parallel sim for quick testing — no game logs, uses all CPU cores."""
-    try:
-        from engine.runner import run_simulation_parallel
-        start = time.time()
-        results = run_simulation_parallel(apl, deck, n=n, on_play=True)
-        elapsed = time.time() - start
-    except Exception:
-        # Fallback to single-threaded
-        from engine.runner import run_simulation
-        start = time.time()
-        results = run_simulation(apl, deck, n=n, on_play=True)
-        elapsed = time.time() - start
-    
-    return {
-        "avg_kill": results.avg_kill_turn(),
-        "fastest": min(results.kill_turns) if results.kill_turns else 99,
-        "win_rate": results.win_rate(),
-        "dist": results.kill_turn_distribution(),
-        "games": [], "time": round(elapsed, 1),
+        "avg_kill": d["avg_kill_turn"],
+        "fastest": d["fastest"] if d["fastest"] is not None else 99,
+        "win_rate": d["win_rate"],
+        "dist": {int(k): v for k, v in d["kill_dist"].items()},
+        "games": d["games"], "time": round(time.time() - start, 1),
     }
 
 
@@ -334,18 +301,8 @@ RULES:
 
 
 # ---------------------------------------------------------------------------
-# APL Loading
+# File discovery
 # ---------------------------------------------------------------------------
-
-def load_apl_from_file(path):
-    spec = importlib.util.spec_from_file_location("temp_apl", str(path))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    for name in dir(module):
-        obj = getattr(module, name)
-        if isinstance(obj, type) and name.endswith("APL") and name != "BaseAPL":
-            return obj()
-    return None
 
 def find_files(deck_name):
     apl_dir = SIM_ROOT / "apl"
@@ -365,8 +322,23 @@ def find_files(deck_name):
 # THE GRINDER
 # ---------------------------------------------------------------------------
 
+def _save_new(folder, stem, text):
+    """Write text to folder/<stem>.py, or <stem>_2.py, _3.py ... -- whichever
+    does not exist yet (exclusive create, never overwrites)."""
+    n = 1
+    while True:
+        path = folder / (f"{stem}.py" if n == 1 else f"{stem}_{n}.py")
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(text)
+            return path
+        except FileExistsError:
+            n += 1
+
+
 def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
                 analyze_only=False, stop_time=None):
+    """Returns the path of the improved APL this run saved, else None."""
     stop_label = f"Until: {stop_time.strftime('%I:%M %p')}" if stop_time else f"MaxIter: {max_iters}"
     log(f"")
     log(f"{'='*65}")
@@ -379,16 +351,18 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
     if not apl_file or not deck_file:
         log(f"[FAIL] Missing files for '{deck_name}'"); return
     
-    from data.deck import load_deck_from_file
-    mainboard, _ = load_deck_from_file(str(deck_file))
     current_source = apl_file.read_text(encoding="utf-8")
     original_source = current_source
     log(f"APL: {apl_file.name} ({len(current_source.splitlines())} lines)")
     
     # Baseline
     log(f"\n--- BASELINE ---")
-    apl = load_apl_from_file(apl_file)
-    baseline = run_sim_with_logs(apl, mainboard, n_games)
+    baseline = run_sim_with_logs(current_source, deck_file, n_games)
+    if baseline is None:
+        return
+    if baseline["avg_kill"] is None:  # engine reports null when no game killed
+        log(f"  FAIL: baseline never killed in {n_games} games; nothing to grind")
+        return
     current_avg = baseline["avg_kill"]
     log(f"  Avg kill: T{current_avg:.2f} | Fastest: T{baseline['fastest']}")
     for t, pct in sorted(baseline["dist"].items()):
@@ -515,8 +489,8 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
             continue
         
         # The rewrite is model output: it must not add an import or an
-        # eval/exec/open that the APL did not already have (#73).
-        # ponytail: still loaded in-process below; see apl_optimizer.
+        # eval/exec/open that the APL did not already have (#73). It is then
+        # only ever run out of process (apl_sandbox), never loaded here.
         try:
             reject_new_violations(current_source, patched)
         except (ValueError, SyntaxError) as e:
@@ -525,35 +499,18 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
             tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
             continue
 
-        # Write temp file, load, test
-        temp_dir = HARNESS_ROOT / "agents" / "temp"
-        temp_dir.mkdir(exist_ok=True)
-        temp_file = temp_dir / f"grind_{iteration}.py"
-        temp_file.write_text(patched, encoding="utf-8")
-        
-        try:
-            patched_apl = load_apl_from_file(temp_file)
-            if not patched_apl:
-                log(f"  FAIL: No APL class in patched file")
-                prior_log += f"  Iter{iteration}: FAIL (no class)\n"
-                tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-                temp_file.unlink(missing_ok=True); continue
-        except Exception as e:
-            log(f"  FAIL: {str(e)[:80]}")
-            prior_log += f"  Iter{iteration}: SYNTAX ({str(e)[:40]})\n"
+        # Run OUT OF PROCESS from a private per-call temp dir (#73), never in
+        # the sim's apl/. Seeded by iteration; the baseline is seeded 0.
+        data = run_apl_source(SIM_ROOT, patched, deck_file, n_games, iteration,
+                              mode="goldfish")
+        if data.get("status") != "ran" or data.get("avg_kill_turn") is None:
+            log(f"  FAIL: {data.get('status')} {str(data.get('error', ''))[:80]}")
+            prior_log += f"  Iter{iteration}: FAIL ({data.get('status')})\n"
             tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-            temp_file.unlink(missing_ok=True); continue
-        
-        try:
-            result = run_sim_fast(patched_apl, mainboard, n_games)
-        except Exception as e:
-            log(f"  CRASH: {str(e)[:80]}")
-            prior_log += f"  Iter{iteration}: CRASH ({str(e)[:40]})\n"
-            tried_methods[bottleneck] = tried_methods.get(bottleneck, 0) + 1
-            temp_file.unlink(missing_ok=True); continue
-        finally:
-            temp_file.unlink(missing_ok=True)
-        
+            continue
+        # No game logs from the sandbox (the old in-process run had none either).
+        result = {"avg_kill": data["avg_kill_turn"], "win_rate": data["win_rate"], "games": []}
+
         delta = current_avg - result["avg_kill"]
         verdict = "FASTER" if delta > 0.05 else "SLOWER" if delta < -0.05 else "SAME"
         log(f"  Result: T{current_avg:.2f} -> T{result['avg_kill']:.2f} ({delta:+.2f}) [{verdict}]")
@@ -594,12 +551,14 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
     log(f"  Time: {elapsed:.0f}s | Cost: $0.00")
     log(f"{'='*65}")
     
-    # Save improved APL
+    # Save improved APL to a NEW file: a second run the same day must not
+    # overwrite an earlier result still waiting for review (#73).
+    save_path = None
     if current_source != original_source:
-        save_path = apl_file.parent / f"{apl_file.stem}_grind_{TODAY}.py"
-        save_path.write_text(current_source, encoding="utf-8")
+        save_path = _save_new(apl_file.parent, f"{apl_file.stem}_grind_{TODAY}",
+                              current_source)
         log(f"\n  Saved: {save_path}")
-        log(f"  To apply: copy {save_path.name} -> {apl_file.name}")
+        log(f"  REVIEW, then to apply: copy {save_path.name} -> {apl_file.name}")
     
     # Write report
     safe = deck_name.lower().replace(" ", "-")
@@ -621,6 +580,7 @@ def run_grinder(deck_name, target_kill=5.0, max_iters=10, n_games=200,
     path = HARNESS_ROOT / "knowledge" / "mtg" / f"grind-{safe}-{TODAY}.md"
     path.write_text("\n".join(report_lines), encoding="utf-8")
     log(f"  Report: {path}")
+    return save_path
 
 
 # ---------------------------------------------------------------------------
@@ -640,6 +600,8 @@ if __name__ == "__main__":
                         help="Run for N minutes, e.g. --duration 30")
     parser.add_argument("--model", default="gemma4",
                         help="AI model: gemma4, gemma4:26b, gpt4o, gemini")
+    parser.add_argument("--saved-to", default=None,
+                        help="Write the path of the APL this run saved (or nothing) here")
     args = parser.parse_args()
     
     # Set AI model (module-level variable)
@@ -673,5 +635,7 @@ if __name__ == "__main__":
         stop_time = datetime.now() + dt_module.timedelta(minutes=args.duration)
         log(f"  Will run for {args.duration} minutes (until {stop_time.strftime('%I:%M %p')})")
     
-    run_grinder(args.deck, args.target, args.max_iterations, args.games,
-                args.analyze_logs, stop_time)
+    saved = run_grinder(args.deck, args.target, args.max_iterations, args.games,
+                        args.analyze_logs, stop_time)
+    if args.saved_to:  # grind-all.ps1 reads this run's artifact (empty = none)
+        Path(args.saved_to).write_text(str(saved or ""), encoding="utf-8")

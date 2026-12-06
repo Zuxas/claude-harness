@@ -1,18 +1,25 @@
-"""Out-of-process smoke runner for one auto-generated APL (#2, #65).
+"""Out-of-process runner for one APL (#2, #65, #73).
 
 Invoked (by apl_sandbox.run_apl_subprocess) as:
 
-    python -I _apl_smoke_runner.py <sim_root> <module> <deck_path> <n> <seed> [mode]
+    python -I _apl_smoke_runner.py <sim_root> <module-or-path.py> <deck_path> <n> <seed> [mode]
 
-mode is "goldfish" (default, back-compat) or "match":
-  - goldfish: run_simulation -> lethal win_rate + avg_kill_turn.
+The APL is a dotted module name, or a path to a .py file (apl_sandbox stages
+model-written source in a private temp dir and passes the path).
+
+mode is "goldfish" (default, back-compat), "logs", "match" or "paired":
+  - goldfish: run_simulation -> win_rate, avg/median kill turn, fastest, kill_dist.
+  - logs:     goldfish + per-game summaries (apl_grinder's fast/slow prompts).
   - match:    run_match_set vs GenericMatchAPL (self-play deck) -> win_rate.
+  - paired:   <seed> is a comma list; n games per seed -> per_seed list of
+              {win_rate, avg_kill_turn} (apl_optimizer's paired runs).
 
-The generated APL is imported and executed HERE, in a separate interpreter with
-a timeout, never inside the orchestrator -- so hostile or broken model output
-can't touch the orchestrator's tokens, git, or the rest of the filesystem. One
-JSON object is printed to stdout; anything else (crash, timeout) is the caller's
-signal that the APL failed the gate.
+The APL is imported and executed HERE, in a separate interpreter with a scrubbed
+environment (no API/OAuth/GH tokens) and a timeout, never inside the
+orchestrator. This is NOT an OS sandbox: the child runs as the same user, so it
+can still read and write that user's files and reach the network. One JSON
+object is printed to stdout; anything else (crash, timeout, nonzero exit) is the
+caller's signal that the APL failed.
 
 Run with -I: the module path is set explicitly, so neither the cwd nor this
 script's own directory is on sys.path, and planted modules next to the untrusted
@@ -40,6 +47,43 @@ def _find_apl_class(mod):
     return candidates[0] if candidates else (None, None)
 
 
+def _load(mod_name):
+    import importlib
+    if not mod_name.endswith(".py"):
+        return importlib.import_module(mod_name)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("apl_candidate", mod_name)
+    mod = importlib.util.module_from_spec(spec)
+    # Register before executing, as a normal import does: dataclasses (string
+    # annotations), pickle, typing.get_type_hints look the module up by name.
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _summary(result):
+    kills = result.kill_turns
+    return {"win_rate": result.win_rate(), "avg_kill_turn": result.avg_kill_turn(),
+            "median_kill": result.median_kill_turn(),
+            "fastest": min(kills) if kills else None,
+            "kill_dist": result.kill_turn_distribution()}
+
+
+def _game_logs(result):
+    games = []
+    for gr in result.game_logs:
+        lines = [f"Hand: {gr.opening_hand}", f"Mulls: {gr.mulligans}"]
+        for snap in gr.turn_snapshots:
+            lines.append(
+                f"T{snap.get('turn', '?')}: {snap.get('damage_dealt', 0)}dmg "
+                f"{snap.get('lands_in_play', 0)}lands "
+                f"{snap.get('creatures_in_play', 0)}creatures(pow={snap.get('total_power', 0)}) "
+                f"{snap.get('hand_size', 0)}cards")
+        games.append({"kill_turn": gr.kill_turn, "log": "\n".join(lines),
+                      "hand": str(gr.opening_hand), "mulls": gr.mulligans})
+    return games
+
+
 def main():
     if len(sys.argv) not in (6, 7):
         print(json.dumps({"status": "bad_args"}))
@@ -48,9 +92,7 @@ def main():
     mode = sys.argv[6] if len(sys.argv) == 7 else "goldfish"
     sys.path.insert(0, sim_root)
 
-    import importlib
-    mod = importlib.import_module(mod_name)
-
+    mod = _load(mod_name)
     cls, cls_name = _find_apl_class(mod)
     if cls is None:
         print(json.dumps({"status": "no_apl_class"}))
@@ -77,15 +119,24 @@ def main():
         return
 
     from engine.runner import run_simulation
-    result = run_simulation(apl, main_deck, n=int(n), verbose_first=0, seed=int(seed))
-    akt = result.avg_kill_turn()
-    print(json.dumps({
-        "status": "ran",
-        "mode": "goldfish",
-        "win_rate": result.win_rate(),
-        "avg_kill_turn": akt,
-        "class_name": cls_name,
-    }))
+    if mode == "paired":
+        # One run of n games per seed (seed is a comma list), for the
+        # optimizer's common-random-number comparison (#16, #73).
+        per_seed = []
+        for s in seed.split(","):
+            r = run_simulation(apl, main_deck, n=int(n), seed=int(s))
+            per_seed.append({"win_rate": r.win_rate(), "avg_kill_turn": r.avg_kill_turn()})
+        print(json.dumps({"status": "ran", "mode": "paired",
+                          "per_seed": per_seed, "class_name": cls_name}))
+        return
+
+    logs = mode == "logs"
+    result = run_simulation(apl, main_deck, n=int(n), verbose_first=0,
+                            seed=int(seed), store_logs=logs)
+    out = {"status": "ran", "mode": mode, "class_name": cls_name, **_summary(result)}
+    if logs:
+        out["games"] = _game_logs(result)
+    print(json.dumps(out))
 
 
 if __name__ == "__main__":
