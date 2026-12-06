@@ -3,9 +3,13 @@
 Updated 2026-12-05 16:00 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-05 18:30 PT)
+## Status right now (updated 2026-12-05 20:15 PT)
 
 **No open PRs across the repos.** Everything below the line that was in flight has merged.
+
+**mtg-meta-analyzer #83 and #71 closed (2026-12-05).** #83: the `scraper-api` CI job failed on a Nominatim rate-limit, not a regression (only the live geocode step was red); the step now treats a network/timeout error as a SKIP and keeps the lat/lng assertion only on success (#93, CI-only). #71: MainWindow construction now makes **zero** network calls — a new subprocess guard test (`test_startup_no_network.py`, item 4) caught `CalendarView.__init__` eagerly firing the MTGO-schedule fetch at every launch; deferred to first `showEvent` (GR-4 pattern) (#94, GUI-only). Items 1-2 were #85, item 3 the 2026-11-30 part-3 fix. Both merged on green CI. **#68 item 1** was found already satisfied (`idx_decks_arch` #76 + the `UNIQUE(event_id, source_id)` index); only items 2 (ISO date columns, hot zone/owner) and 3 (`ANALYZE` in nightly maintenance) remain — noted on the issue.
+
+**Next frontier needs Tom or the GPU gate.** The clean non-gated hygiene/CI/perf wins across mtg-sim and mtg-meta-analyzer are cleared. What's left in mtg-sim (#231 next slice, #157 borrowed APLs, #136 slow pilots, #128 SB plans) touches `apl/*_match.py` or the engine, so each needs a Tom MERGE and/or runs the ~1hr GPU gate on PR open — which must be announced before triggering. #231's next slice (expose land-target selection to the Amulet pilot while the engine keeps land movement/mana/triggers) is Tom's ordered next step.
 
 **Hygiene issue #133 closed (2026-12-05).** All four items done: `test_api.py` repaired earlier (#152); `test_anchor_amulet` now skips cleanly when no `ANTHROPIC_API_KEY` (mtg-sim #244, test-only); `jeskai_control_modern.txt`'s legal 14-card sideboard marked `audit:custom_variant` (mtg-sim #245, data-only; the real loader already read it 60/14, only `full_audit.py` flagged it); 18 tag-pinned GitHub Actions pinned to commit SHAs (mtg-sim #246, CI-only supply-chain hardening). All three merged on green CI; #245/#246 also passed the Oracle gate and goldfish baseline (deck/workflow changes trigger them) with no change.
 
