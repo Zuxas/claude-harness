@@ -1,0 +1,28 @@
+# Default: let git decide, normalize to LF in the repo
+* text=auto eol=lf
+
+# PowerShell: Windows-native, CRLF on checkout
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.psd1 text eol=crlf
+
+# Shell scripts: POSIX, always LF
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Git hooks: always LF (run under bash even on Windows)
+pre-push text eol=lf
+pre-commit text eol=lf
+post-commit text eol=lf
+
+# Markdown: LF for portability
+*.md text eol=lf
+
+# Binary — never touch
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
