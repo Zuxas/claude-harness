@@ -3,9 +3,11 @@
 Updated 2026-12-05 16:00 PST. One checklist for everything open across the five repos.
 Core-War-Reimagined is Colt's and is not in scope.
 
-## Status right now (updated 2026-12-05 15:40 PT)
+## Status right now (updated 2026-12-05 18:30 PT)
 
 **No open PRs across the repos.** Everything below the line that was in flight has merged.
+
+**Hygiene issue #133 closed (2026-12-05).** All four items done: `test_api.py` repaired earlier (#152); `test_anchor_amulet` now skips cleanly when no `ANTHROPIC_API_KEY` (mtg-sim #244, test-only); `jeskai_control_modern.txt`'s legal 14-card sideboard marked `audit:custom_variant` (mtg-sim #245, data-only; the real loader already read it 60/14, only `full_audit.py` flagged it); 18 tag-pinned GitHub Actions pinned to commit SHAs (mtg-sim #246, CI-only supply-chain hardening). All three merged on green CI; #245/#246 also passed the Oracle gate and goldfish baseline (deck/workflow changes trigger them) with no change.
 
 **Gate is now trustworthy (2026-12-04/05).** The Oracle AI gate was noisy and ran off a stale local harness checkout; that is fixed. It now: checks out claude-harness at a **pinned SHA** and verifies against the **pull request's own engine** (mtg-sim #232, #240; `SIM_ROOT` in claude-harness #134); follows a match pilot into the pilot it **delegates to** (mtg-sim #230); separates a **strategic choice** from a rules violation or missing mechanic in the prompt (claude-harness #130); **fits** each card's context to the model window (claude-harness #132); re-checks a flagged card **three times** and reports FAIL only if it regresses every pass, a flip is **INCONCLUSIVE** which blocks for a human and never auto-passes (claude-harness #136 `--cards`, mtg-sim #237); and **omits engine handlers for a pilot's `RESOLVED_HERE` cards** (claude-harness #137). To take a newer verifier, bump the SHA in `ci.yml`.
 
@@ -202,7 +204,7 @@ Core-War-Reimagined is Colt's and is not in scope.
 
 ### Hygiene
 
-- [~] **Y1.** `tests/test_api.py` repaired (mtg-sim #152). Open: `test_anchor_amulet` judges the known-good Amulet list bad (re-check after #142), 14-card sideboard in `jeskai_control_modern.txt`, tag-pinned actions (#133).
+- [x] **Y1.** `tests/test_api.py` repaired (mtg-sim #152); `test_anchor_amulet` now skips when no API key (mtg-sim #244); `jeskai_control_modern.txt` 14-card SB marked `audit:custom_variant` (mtg-sim #245); 18 GitHub Actions pinned to commit SHAs (mtg-sim #246). **#133 closed 2026-12-05.**
 - [x] **Y2.** `api/sim_api.py` Bo3 matrix worker repaired and tested (mtg-sim #158): it had been split into two functions and crashed on its first pair.
 - [~] **Y3.** The two hardcoded machine paths are gone (claude-harness #97). Open, owner: delete the stale `master` and about 39 merged branches (#74).
 - [x] **Y4.** mtg-sim #74: status comment added 2026-12-03 pointing at this file; left open as the home of the merge rule (owner may close).
